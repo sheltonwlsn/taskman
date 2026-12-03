@@ -30,6 +30,17 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
 
+  {
+    // `_`-prefixed params are intentionally unused, e.g. the RequestContext
+    // auth seam that every use case accepts before anything reads it.
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
+  },
+
   boundary(
     ["src/domain/**"],
     ["application", "infrastructure", "composition", "presentation", "app"],

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { TaskRepository } from "@/application/task/task-repository";
-import { createTask, type Task } from "@/domain/task/task";
+import { ConflictError } from "@/domain/shared/errors";
+import { createTask, type Priority } from "@/domain/task/task";
 
 /**
  * Behaviour every TaskRepository adapter must have. Run it against each
@@ -17,42 +18,41 @@ export function describeTaskRepositoryContract(
       repo = await makeRepository();
     });
 
-    const task = (id: string, ownerId: string, at: string): Task =>
-      createTask({ id, ownerId, title: `Task ${id}`, now: new Date(at) });
+    const task = (title: string, priority: Priority = "MEDIUM", due?: string) =>
+      createTask({ title, priority, dueDate: due ? new Date(due) : null });
 
-    it("never returns another owner's tasks", async () => {
-      await repo.save(task("a", "alice", "2026-01-01T00:00:00Z"));
-      await repo.save(task("b", "bob", "2026-01-01T00:00:00Z"));
+    it("round-trips every attribute, including a null due date", async () => {
+      await repo.insert(task("With due", "HIGH", "2026-12-24T09:00:00Z"));
+      await repo.insert(task("Without due", "LOW"));
 
-      expect((await repo.listByOwner("alice")).map((t) => t.id)).toEqual(["a"]);
-      expect(await repo.findById("alice", "b")).toBeNull();
+      expect(await repo.list()).toEqual([
+        { title: "With due", priority: "HIGH", dueDate: new Date("2026-12-24T09:00:00Z"), status: "PENDING" },
+        { title: "Without due", priority: "LOW", dueDate: null, status: "PENDING" },
+      ]);
     });
 
-    it("lists newest first, falling back to most recently saved on equal timestamps", async () => {
-      await repo.save(task("old", "u", "2026-01-01T00:00:00Z"));
-      await repo.save(task("same-1", "u", "2026-01-02T00:00:00Z"));
-      await repo.save(task("same-2", "u", "2026-01-02T00:00:00Z"));
+    it("rejects a duplicate title by task identity and leaves the original unchanged (FR-01, NFR-02)", async () => {
+      await repo.insert(task("Buy milk", "LOW"));
 
-      expect((await repo.listByOwner("u")).map((t) => t.id)).toEqual(["same-2", "same-1", "old"]);
+      await expect(repo.insert(task("  BUY MILK ", "HIGH"))).rejects.toBeInstanceOf(ConflictError);
+      expect(await repo.list()).toEqual([task("Buy milk", "LOW")]);
     });
 
-    it("returns copies, so callers cannot mutate stored state", async () => {
-      await repo.save(task("a", "u", "2026-01-01T00:00:00Z"));
+    it("returns copies, so callers cannot mutate stored state (NFR-03)", async () => {
+      await repo.insert(task("Original", "LOW", "2026-12-24T09:00:00Z"));
 
-      const loaded = (await repo.findById("u", "a")) as { title: string } | null;
-      loaded!.title = "tampered";
+      const [loaded] = (await repo.list()) as Array<{ title: string; dueDate: Date }>;
+      loaded.title = "tampered";
+      loaded.dueDate.setUTCFullYear(2000);
+      (await repo.list()).pop();
 
-      expect((await repo.findById("u", "a"))?.title).toBe("Task a");
+      expect(await repo.list()).toEqual([task("Original", "LOW", "2026-12-24T09:00:00Z")]);
     });
 
-    it("save() with an existing id updates rather than duplicates", async () => {
-      const original = task("a", "u", "2026-01-01T00:00:00Z");
-      await repo.save(original);
-      await repo.save({ ...original, title: "Renamed" });
+    it("lists in insertion order", async () => {
+      for (const title of ["b", "a", "c"]) await repo.insert(task(title));
 
-      const all = await repo.listByOwner("u");
-      expect(all).toHaveLength(1);
-      expect(all[0].title).toBe("Renamed");
+      expect((await repo.list()).map((t) => t.title)).toEqual(["b", "a", "c"]);
     });
   });
 }

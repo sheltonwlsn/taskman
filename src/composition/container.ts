@@ -2,14 +2,15 @@ import { makeCreateTask } from "@/application/task/create-task";
 import { makeListTasks } from "@/application/task/list-tasks";
 import type { TaskRepository } from "@/application/task/task-repository";
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
-import { systemClock } from "@/infrastructure/system/system-clock";
-import { uuidGenerator } from "@/infrastructure/system/uuid-generator";
 
 /**
  * Composition root: the ONLY place that knows which adapter backs which port.
  * Swapping storage (e.g. Postgres) means changing `buildRepositories` and
  * nothing else. A future standalone backend gets its own composition root and
  * reuses domain + application unchanged.
+ *
+ * When a use case needs time (FR-04), inject `systemClock` from
+ * @/infrastructure/system/system-clock here — never call Date.now() in the core.
  */
 
 interface Repositories {
@@ -21,11 +22,9 @@ function buildRepositories(): Repositories {
 }
 
 function buildContainer(repos: Repositories) {
-  const deps = { ...repos, clock: systemClock, ids: uuidGenerator };
-
   return {
-    createTask: makeCreateTask(deps),
-    listTasks: makeListTasks(deps),
+    createTask: makeCreateTask(repos),
+    listTasks: makeListTasks(repos),
   };
 }
 

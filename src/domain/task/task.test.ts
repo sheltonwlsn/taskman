@@ -1,25 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../shared/errors";
-import { TASK_TITLE_MAX_LENGTH, createTask } from "./task";
-
-const base = { id: "t1", ownerId: "u1", now: new Date("2026-01-01T00:00:00Z") };
+import { createTask, toTaskKey } from "./task";
 
 describe("createTask", () => {
-  it("trims the title and starts as todo", () => {
-    const task = createTask({ ...base, title: "  Ship it  " });
+  it("trims the title, starts PENDING and defaults to no due date", () => {
+    const task = createTask({ title: "  Ship it  ", priority: "HIGH" });
 
-    expect(task).toMatchObject({ title: "Ship it", status: "todo" });
-    expect(task.updatedAt).toEqual(task.createdAt);
+    expect(task).toEqual({ title: "Ship it", priority: "HIGH", dueDate: null, status: "PENDING" });
   });
 
   it.each(["", "   ", "\n\t"])("rejects a blank title (%j)", (title) => {
-    expect(() => createTask({ ...base, title })).toThrow(ValidationError);
+    expect(() => createTask({ title, priority: "LOW" })).toThrow(ValidationError);
   });
 
-  it("enforces the max length after trimming, not before", () => {
-    const atLimit = "a".repeat(TASK_TITLE_MAX_LENGTH);
+  it("rejects an invalid due date", () => {
+    expect(() =>
+      createTask({ title: "x", priority: "LOW", dueDate: new Date("not a date") }),
+    ).toThrow(ValidationError);
+  });
 
-    expect(createTask({ ...base, title: `  ${atLimit}  ` }).title).toBe(atLimit);
-    expect(() => createTask({ ...base, title: `${atLimit}a` })).toThrow(ValidationError);
+  it("does not share the caller's Date instance", () => {
+    const due = new Date("2026-12-24T09:00:00Z");
+    const task = createTask({ title: "x", priority: "LOW", dueDate: due });
+
+    due.setUTCFullYear(2000);
+    expect(task.dueDate?.toISOString()).toBe("2026-12-24T09:00:00.000Z");
+  });
+});
+
+describe("toTaskKey (provisional rule, OQ-01)", () => {
+  it("treats titles differing only in case or surrounding whitespace as the same task", () => {
+    expect(toTaskKey("  Buy Milk ")).toBe(toTaskKey("buy milk"));
   });
 });

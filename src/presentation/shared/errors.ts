@@ -1,4 +1,9 @@
-import { isDomainError, isNotFoundError, isValidationError } from "@/domain/shared/errors";
+import {
+  isConflictError,
+  isDomainError,
+  isNotFoundError,
+  isValidationError,
+} from "@/domain/shared/errors";
 
 /**
  * Serializable error shape shared by Server Actions and the HTTP API.
@@ -27,5 +32,6 @@ export function toErrorPayload(error: unknown): AppErrorPayload {
 export function httpStatusFor(error: unknown): number {
   if (isValidationError(error)) return 400;
   if (isNotFoundError(error)) return 404;
+  if (isConflictError(error)) return 409;
   return 500;
 }

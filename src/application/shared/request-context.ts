@@ -1,9 +1,9 @@
 /**
- * Who is performing an operation. Every use case receives this.
+ * Who is performing an operation. Every use case receives this as its first
+ * argument, even though nothing reads it yet.
  *
- * Today there is no auth: presentation always supplies a single fixed actor.
- * When auth arrives, only the code that *builds* the context changes; use cases
- * already scope every read/write to `actor.id`.
+ * Tasks have no owner (BRIEF D-09); this is the cheap seam that lets users and
+ * permissions be added later without changing any use case signature.
  */
 export interface Actor {
   readonly id: string;

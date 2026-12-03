@@ -38,6 +38,11 @@ export class NotFoundError extends DomainError {
   readonly code = "NOT_FOUND";
 }
 
+/** The operation clashes with current state (e.g. duplicate identity). */
+export class ConflictError extends DomainError {
+  readonly code = "CONFLICT";
+}
+
 export function isDomainError(error: unknown): error is DomainError {
   return typeof error === "object" && error !== null && DOMAIN_ERROR in error;
 }
@@ -48,4 +53,8 @@ export function isValidationError(error: unknown): error is ValidationError {
 
 export function isNotFoundError(error: unknown): error is NotFoundError {
   return isDomainError(error) && error.code === "NOT_FOUND";
+}
+
+export function isConflictError(error: unknown): error is ConflictError {
+  return isDomainError(error) && error.code === "CONFLICT";
 }

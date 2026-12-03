@@ -30,6 +30,8 @@ First E2E run on a new machine: `pnpm exec playwright install chromium`.
 | Method | Path | Body | Responses |
 |---|---|---|---|
 | `GET` | `/api/tasks` | – | `200 { data: TaskView[] }` |
-| `POST` | `/api/tasks` | `{ "title": string }` | `201 { data: TaskView }`, `400 { error }` |
+| `POST` | `/api/tasks` | `{ "title": string, "priority": "HIGH" \| "MEDIUM" \| "LOW", "dueDate"?: ISO 8601 with offset \| null }` | `201 { data: TaskView }`, `400` invalid input, `409` duplicate title |
+
+`TaskView` = `{ title, priority, dueDate: string \| null, status: "PENDING" \| "COMPLETE" }`. Requirements: [docs/product/BRIEF.md](docs/product/BRIEF.md).
 
 Data is in-memory: it resets when the server restarts.
