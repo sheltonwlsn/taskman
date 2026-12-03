@@ -1,0 +1,68 @@
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+
+/**
+ * Architecture boundaries (see docs/ARCHITECTURE.md). Dependencies point inward:
+ *   app -> presentation -> composition -> infrastructure -> application -> domain
+ * Each layer lists what it may NOT import. Both "@/x" aliases and relative
+ * paths are matched, so the rule can't be bypassed with "../../".
+ */
+const layer = (name) => [`@/${name}`, `@/${name}/**`, `**/${name}/**`];
+const FRAMEWORKS = ["next", "next/**", "react", "react/**", "react-dom", "react-dom/**", "server-only"];
+
+const boundary = (files, forbiddenLayers, extra = [], why) => ({
+  files,
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          { group: forbiddenLayers.flatMap(layer), message: why },
+          ...(extra.length ? [{ group: extra, message: why }] : []),
+        ],
+      },
+    ],
+  },
+});
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+
+  boundary(
+    ["src/domain/**"],
+    ["application", "infrastructure", "composition", "presentation", "app"],
+    [...FRAMEWORKS, "zod"],
+    "domain/ is pure TypeScript: no other layers, no frameworks, no libraries.",
+  ),
+  boundary(
+    ["src/application/**"],
+    ["infrastructure", "composition", "presentation", "app"],
+    FRAMEWORKS,
+    "application/ may only depend on domain/ and framework-agnostic libraries. Define a port instead.",
+  ),
+  boundary(
+    ["src/infrastructure/**"],
+    ["composition", "presentation", "app"],
+    FRAMEWORKS,
+    "infrastructure/ implements application ports; it must not know about Next.js or the UI.",
+  ),
+  boundary(
+    ["src/presentation/**", "src/app/**"],
+    ["infrastructure"],
+    [],
+    "UI code gets use cases from @/composition/container, never from infrastructure directly.",
+  ),
+
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "playwright-report/**",
+    "test-results/**",
+  ]),
+]);
+
+export default eslintConfig;
