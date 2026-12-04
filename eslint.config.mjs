@@ -57,6 +57,25 @@ const eslintConfig = defineConfig([
     FRAMEWORKS,
     "application/ may only depend on domain/ and framework-agnostic libraries. Define a port instead.",
   ),
+  {
+    // TD-08 / NFR-01: the core never reads the clock; time arrives through the
+    // injected Clock port. `new Date(value)` stays allowed.
+    files: ["src/domain/**", "src/application/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          ["CallExpression[callee.object.name='Date'][callee.property.name='now']", "Date.now()"],
+          ["CallExpression[callee.name='Date']", "Date()"],
+          ["NewExpression[callee.name='Date'][arguments.length=0]", "new Date() with no arguments"],
+          ["CallExpression[callee.object.name='performance'][callee.property.name='now']", "performance.now()"],
+        ].map(([selector, what]) => ({
+          selector,
+          message: `NFR-01: ${what} reads the clock. In domain/ and application/, take the injected Clock port and call clock.now().`,
+        })),
+      ],
+    },
+  },
   boundary(
     ["src/infrastructure/**"],
     ["composition", "presentation", "app"],
@@ -66,7 +85,7 @@ const eslintConfig = defineConfig([
   boundary(
     ["src/composition/**"],
     ["presentation", "app"],
-    [],
+    FRAMEWORKS,
     "composition/ wires adapters to use cases; it must not depend on the UI or routes.",
   ),
   boundary(

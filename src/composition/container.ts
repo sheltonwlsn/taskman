@@ -1,7 +1,9 @@
+import type { Clock } from "@/application/shared/ports";
 import { makeCreateTask } from "@/application/task/create-task";
 import { makeListTasks } from "@/application/task/list-tasks";
 import type { TaskRepository } from "@/application/task/task-repository";
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
+import { systemClock } from "@/infrastructure/system/system-clock";
 
 /**
  * Composition root: the ONLY place that knows which adapter backs which port.
@@ -9,22 +11,28 @@ import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/i
  * nothing else. A future standalone backend gets its own composition root and
  * reuses domain + application unchanged.
  *
- * When a use case needs time (FR-04), inject `systemClock` from
- * @/infrastructure/system/system-clock here — never call Date.now() in the core.
+ * Time comes only from the injected Clock (NFR-01): the app wires `systemClock`
+ * in `getContainer()`, and wired-use-case tests (TD-10) call
+ * `buildContainer({ tasks, clock })` with the in-memory repository and a fixed clock.
  */
 
 interface Repositories {
   tasks: TaskRepository;
 }
 
+export interface ContainerDeps extends Repositories {
+  clock: Clock;
+}
+
 function buildRepositories(): Repositories {
   return { tasks: new InMemoryTaskRepository() };
 }
 
-function buildContainer(repos: Repositories) {
+/** Wires use cases to the given adapters. Each use case takes the deps it needs. */
+export function buildContainer(deps: ContainerDeps) {
   return {
-    createTask: makeCreateTask(repos),
-    listTasks: makeListTasks(repos),
+    createTask: makeCreateTask(deps),
+    listTasks: makeListTasks(deps),
   };
 }
 
@@ -40,5 +48,8 @@ const processWide = globalThis as unknown as { __taskManagerRepos?: Repositories
 let container: Container | undefined;
 
 export function getContainer(): Container {
-  return (container ??= buildContainer((processWide.__taskManagerRepos ??= buildRepositories())));
+  return (container ??= buildContainer({
+    ...(processWide.__taskManagerRepos ??= buildRepositories()),
+    clock: systemClock,
+  }));
 }
