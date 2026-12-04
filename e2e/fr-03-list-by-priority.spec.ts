@@ -45,7 +45,7 @@ const priorityLink = (page: Page, name: string) =>
 const taskList = (page: Page) => page.getByRole("list", { name: "Tasks" });
 
 test.describe("FR-03: list by priority", () => {
-  test("API: returns only PENDING tasks of that priority, in D-04 order", { tag: ["@FR-03", "@D-04", "@new"] }, async ({ request }) => {
+  test("API: returns only PENDING tasks of that priority, in D-04 order", { tag: ["@FR-03", "@D-04", "@regression"] }, async ({ request }) => {
     const suffix = uniqueSuffix();
     const { expected, otherPriority } = await seedFixture(request, suffix);
 
@@ -61,7 +61,7 @@ test.describe("FR-03: list by priority", () => {
     expect(mine).not.toContain(otherPriority);
   });
 
-  test("API: an invalid priority returns 400 naming HIGH, MEDIUM and LOW", { tag: ["@FR-03", "@D-05", "@NFR-02", "@new"] }, async ({ request }) => {
+  test("API: an invalid priority returns 400 naming HIGH, MEDIUM and LOW", { tag: ["@FR-03", "@D-05", "@NFR-02", "@regression"] }, async ({ request }) => {
     for (const priority of ["high", "URGENT", ""]) {
       const response = await request.get(`/api/tasks?status=PENDING&priority=${priority}`);
       const problem = await expectProblem(response, 400, "VALIDATION_ERROR");
@@ -70,7 +70,7 @@ test.describe("FR-03: list by priority", () => {
     }
   });
 
-  test("UI: the priority view lists the server-filtered tasks in D-04 order", { tag: ["@FR-03", "@D-04", "@TD-09", "@new"] }, async ({ page, request }) => {
+  test("UI: the priority view lists the server-filtered tasks in D-04 order", { tag: ["@FR-03", "@D-04", "@TD-09", "@regression"] }, async ({ page, request }) => {
     const suffix = uniqueSuffix();
     const { expected, otherPriority } = await seedFixture(request, suffix);
 
@@ -90,7 +90,7 @@ test.describe("FR-03: list by priority", () => {
     expect(rows.some((row) => row.includes(otherPriority))).toBe(false);
   });
 
-  test("UI: an invalid priority shows the selector, no list and the D-05 message", { tag: ["@FR-03", "@D-05", "@TD-09", "@new"] }, async ({ page }) => {
+  test("UI: an invalid priority shows the selector, no list and the D-05 message", { tag: ["@FR-03", "@D-05", "@TD-09", "@regression"] }, async ({ page }) => {
     await page.goto("/?view=priority&priority=high");
 
     for (const name of ["HIGH", "MEDIUM", "LOW"]) await expect(priorityLink(page, name)).toBeVisible();

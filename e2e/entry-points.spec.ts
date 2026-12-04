@@ -19,7 +19,7 @@ const viewLink = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Task views" }).getByRole("link", { name });
 
 test.describe("Entry points / TD-09: view selection", () => {
-  test("an unknown or missing view falls back to all tasks", { tag: ["@TD-09", "@new"] }, async ({ page }) => {
+  test("an unknown or missing view falls back to all tasks", { tag: ["@TD-09", "@regression"] }, async ({ page }) => {
     const title = uniqueTitle("Fallback view");
     await page.goto("/");
     await addTask(page, { title, priority: "LOW" });
@@ -40,7 +40,7 @@ test.describe("Entry points / TD-11: local dates", () => {
   const DUE_ISO = "2030-01-01T09:00:00.000Z";
   const localText = (page: Page) => page.evaluate((iso) => new Date(iso).toLocaleString(), DUE_ISO);
 
-  test("a due date shows local time and the console has no hydration errors", { tag: ["@TD-11", "@new"] }, async ({ page }) => {
+  test("a due date shows local time and the console has no hydration errors", { tag: ["@TD-11", "@regression"] }, async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error" || message.type() === "warning") errors.push(message.text());
@@ -64,7 +64,7 @@ test.describe("Entry points / TD-11: local dates", () => {
     expect(errors.filter((text) => /hydrat|#418|#423|#425/i.test(text))).toEqual([]);
   });
 
-  test("local time is in place before React loads, so it never flashes", { tag: ["@TD-11", "@new"] }, async ({ page }) => {
+  test("local time is in place before React loads, so it never flashes", { tag: ["@TD-11", "@regression"] }, async ({ page }) => {
     const title = uniqueTitle("No flash");
     await page.goto("/");
     await addTask(page, { title, priority: "HIGH", dueLocal: DUE_LOCAL });
