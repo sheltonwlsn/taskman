@@ -53,6 +53,7 @@ const TASK_QUERIES: readonly TaskQuery[] = [
     }),
     (ctx, { priority }) => getContainer().listTasksByPriority(ctx, { priority }),
   ),
+  defineQuery("overdue=true", z.strictObject({ overdue: z.literal("true") }), (ctx) => getContainer().getOverdueTasks(ctx)),
 ];
 
 function invalidQuery(fieldErrors: Record<string, string[]> = {}): ValidationError {
