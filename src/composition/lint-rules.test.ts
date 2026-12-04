@@ -44,6 +44,55 @@ describe("NFR-01 / TD-08: reading the clock in the core fails lint", () => {
   });
 });
 
+describe("TD-14 / NFR-01: generating random ids in the core fails lint", () => {
+  describe.each(CORE_FILES)("in %s", (filePath) => {
+    it.each([
+      ["crypto.randomUUID()", "export const id = crypto.randomUUID();"],
+      ["crypto.getRandomValues()", "export const bytes = crypto.getRandomValues(new Uint8Array(16));"],
+      ["Math.random()", "export const n = Math.random();"],
+    ])("rejects a call to %s", async (_, code) => {
+      const errors = await messagesFor(code, filePath, "no-restricted-syntax");
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].severity).toBe(2);
+      expect(errors[0].message).toMatch(/TD-14/);
+    }, 30_000);
+
+    it.each(["crypto", "node:crypto", "uuid", "nanoid"])("rejects an import of %s", async (specifier) => {
+      const code = `import * as ids from "${specifier}";\nexport { ids };`;
+      const errors = await messagesFor(code, filePath, "no-restricted-imports");
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].severity).toBe(2);
+    }, 30_000);
+  });
+
+  it.each(["crypto", "node:crypto", "uuid", "nanoid"])(
+    "names TD-14 when application/ imports %s",
+    async (specifier) => {
+      const code = `import * as ids from "${specifier}";\nexport { ids };`;
+      const [error] = await messagesFor(code, "src/application/tag/planted.ts", "no-restricted-imports");
+
+      expect(error.message).toMatch(/TD-14/);
+    },
+    30_000,
+  );
+
+  it.each([
+    ["an @/ alias", "@/infrastructure/persistence/in-memory/in-memory-task-repository"],
+    ["a relative path", "../../infrastructure/persistence/in-memory/in-memory-task-repository"],
+    ["the composition root", "@/composition/container"],
+    ["a framework", "next/cache"],
+  ])("still rejects an application/ layer-boundary import through %s", async (_, specifier) => {
+    const code = `import * as forbidden from "${specifier}";\nexport { forbidden };`;
+    const errors = await messagesFor(code, "src/application/tag/planted.ts", "no-restricted-imports");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].severity).toBe(2);
+    expect(errors[0].message).toMatch(/application\/ may only depend on domain\//);
+  }, 30_000);
+});
+
 describe("ADR-002: composition/ may not import frameworks", () => {
   it.each(["next/cache", "react"])("rejects an import of %s", async (specifier) => {
     const code = `import * as framework from "${specifier}";\nexport { framework };`;
