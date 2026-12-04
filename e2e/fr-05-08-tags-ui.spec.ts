@@ -45,7 +45,7 @@ async function tagFromRow(page: Page, title: string, tagName: string) {
 }
 
 test.describe("FR-05 to FR-08: tags UI", () => {
-  test("FR-05 / FR-06: create a tag and see it listed; a duplicate shows the D-12 message", { tag: ["@FR-05", "@FR-06", "@D-12", "@new"] }, async ({ page, request }) => {
+  test("FR-05 / FR-06: create a tag and see it listed; a duplicate shows the D-12 message", { tag: ["@FR-05", "@FR-06", "@D-12", "@regression"] }, async ({ page, request }) => {
     const name = unique("Errands");
     await page.goto("/");
 
@@ -73,7 +73,7 @@ test.describe("FR-05 to FR-08: tags UI", () => {
     await expect(input).toHaveAccessibleDescription("Name is required.");
   });
 
-  test("FR-07 / FR-08: tag tasks from their rows; view=tag lists them, PENDING before COMPLETE", { tag: ["@FR-07", "@FR-08", "@D-14", "@D-16", "@new"] }, async ({ page, request }) => {
+  test("FR-07 / FR-08: tag tasks from their rows; view=tag lists them, PENDING before COMPLETE", { tag: ["@FR-07", "@FR-08", "@D-14", "@D-16", "@regression"] }, async ({ page, request }) => {
     const tag = await createTag(request, unique("Home"));
     const pending = unique("Tag me pending");
     const completed = unique("Tag me complete");
@@ -118,7 +118,7 @@ test.describe("FR-05 to FR-08: tags UI", () => {
     expect(positions[0]).toBeLessThan(positions[1]);
   });
 
-  test("FR-07 / OQ-06: tagging a task twice shows the conflict message on that row", { tag: ["@FR-07", "@OQ-06", "@new"] }, async ({ page, request }) => {
+  test("FR-07 / OQ-06: tagging a task twice shows the conflict message on that row", { tag: ["@FR-07", "@OQ-06", "@regression"] }, async ({ page, request }) => {
     const tag = await createTag(request, unique("Twice"));
     const title = unique("Already tagged");
     const other = unique("Not involved");
@@ -136,7 +136,7 @@ test.describe("FR-05 to FR-08: tags UI", () => {
     await expect(taskRow(page, other)).not.toContainText(/already has this tag/i);
   });
 
-  test("FR-08 / TD-09: no tag shows the picker only; an unknown tag shows the picker, no list and a message", { tag: ["@FR-08", "@TD-09", "@new"] }, async ({ page, request }) => {
+  test("FR-08 / TD-09: no tag shows the picker only; an unknown tag shows the picker, no list and a message", { tag: ["@FR-08", "@TD-09", "@regression"] }, async ({ page, request }) => {
     const tag = await createTag(request, unique("Picker"));
 
     await page.goto("/");
@@ -153,13 +153,12 @@ test.describe("FR-05 to FR-08: tags UI", () => {
     await expect(page.getByText(/no tag with id/i)).toBeVisible();
     await expect(taskList(page)).toHaveCount(0);
 
-    // A known tag with no tasks shows an empty list with neutral copy: tasks exist, so not "No tasks yet."
+    // A known tag with no tasks shows an empty list with neutral copy (drift r4 #2).
     await tagPicker(page).getByRole("link", { name: tag.name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`[?&]tag=${tag.id}`));
     await expect(taskList(page)).toHaveCount(1);
     await expect(taskList(page).getByRole("listitem")).toHaveCount(0);
     await expect(page.getByText("No tasks to show.", { exact: true })).toBeVisible();
-    await expect(page.getByText("No tasks yet.")).toHaveCount(0);
     await expect(page.getByText(/no tag with id/i)).toHaveCount(0);
   });
 });

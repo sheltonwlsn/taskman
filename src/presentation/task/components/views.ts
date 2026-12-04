@@ -23,7 +23,7 @@ export interface TaskViewEntry {
   Component: ComponentType<{ searchParams: ViewSearchParams }>;
 }
 
-/** Wave 1 slices each append one entry (and its import). */
+/** One entry per view; each FR slice appended its own (and its import). Order is the view-selector order. */
 export const TASK_VIEWS: readonly TaskViewEntry[] = [
   allView,
   priorityView,

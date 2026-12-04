@@ -14,7 +14,8 @@ import { toTagView } from "../tag-view";
  * presentation/task/http/responses (TD-07, TD-12), not copies.
  *
  * `tagId` is the opaque path value as Next.js hands it over, with no extra
- * decoding. Any id that matches no tag is a 404 from the use case, never a 400.
+ * decoding. Any non-blank id that matches no tag is a 404 from the use case; a
+ * blank one fails the use case's input check and is a 400 (TECH-SPEC §14.5).
  */
 
 /**
