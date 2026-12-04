@@ -63,8 +63,8 @@ flowchart LR
 | **OQ-07** order within a status group | PR-05 | D-04 order: due date, no due date last, then title |
 | **OQ-08** unknown tag in FR-08 | PR-05 | Not found: `404` |
 | TD-17 tags UI placement | PR-06 | A (everything on `/`) |
-| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only) |
-| **OQ-01** title normalisation | None (one function, `toTaskKey`) | Provisional D-01. If changed, the pinned ordering test (PR-00a) and the link-key contract case (PR-00d) update in the same change (R-4, R-7). |
+| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show", re-plan PR-05 and PR-06 first:** `TaskView` and the openapi `Task` schema would change. |
+| **OQ-01** title normalisation | None (one function, `toTaskKey`) | Provisional D-01. If changed, the pinned ordering test (PR-00a) and the case-variant link contract case (PR-00d) update in the same change (R-4, R-7). |
 
 ## 3. Slices
 
@@ -164,17 +164,19 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `src/infrastructure/persistence/tag-repository.contract.ts` (new)
 - `src/infrastructure/persistence/in-memory/in-memory-tag-repository.ts` and `in-memory-tag-repository.test.ts` (new; the test runs the contract)
 - `src/infrastructure/system/random-id-generator.ts` (new): `crypto.randomUUID()`
-- `eslint.config.mjs`: extend the TD-08 `no-restricted-syntax` block with `crypto.randomUUID()` and `Math.random()` (TD-14)
-- `src/composition/lint-rules.test.ts`: cases for the TD-14 bans
-- `src/composition/container.ts`: `ContainerDeps` gains `tags` and `ids`; `buildRepositories()` adds a process-wide `InMemoryTagRepository`; `getContainer()` wires `randomIdGenerator`. No new container entries.
+- `eslint.config.mjs`: the TD-14 rules of TECH-SPEC §14.3. Extend the TD-08 `no-restricted-syntax` block (`crypto.randomUUID()`, `crypto.getRandomValues()`, `Math.random()`), and add `crypto`, `node:crypto`, `uuid` and `nanoid` **to the existing `application/` boundary patterns** (a second `no-restricted-imports` entry would replace the boundary rule).
+- `src/composition/lint-rules.test.ts`: cases for the TD-14 bans, plus one proving an `application/` layer-boundary import still fails
+- `src/composition/container.ts`: `ContainerDeps` gains `tags` and `ids`; the process-wide store adds a missing `tags` member to an existing object (TECH-SPEC §14.7); `getContainer()` wires `randomIdGenerator`. No new container entries.
+
+**New tests detect errors with the `is*` guards or `code`, never class identity** (CLAUDE.md, drift r2 #12).
 
 **Must not touch:** any task use case, presentation, `app/`, e2e files.
 
 **Tests (TECH-SPEC §10.3):**
 - [ ] domain `tag.test.ts`: `describe("FR-05 / D-12: createTag")`: trims the name; a blank or whitespace-only name is a `ValidationError` on `name`; `toTagKey` ignores case and surrounding whitespace
 - [ ] domain `ordering.test.ts`: `describe("FR-08 / D-16: compareByStatusPendingFirst")`: PENDING before COMPLETE
-- [ ] contract, run against the in-memory adapter: every §14.2 case (`FR-05`, `FR-06`, `FR-07`, `FR-08`, `NFR-03`)
-- [ ] `lint-rules.test.ts`: `describe("NFR-01 / TD-14: …")`: `crypto.randomUUID()` and `Math.random()` are rejected in `domain/` and `application/`
+- [ ] contract, run against the in-memory adapter: every §14.2 case, including the duplicate-id `Error` and case-variant links (`FR-05`, `FR-06`, `FR-07`, `FR-08`, `NFR-03`)
+- [ ] `lint-rules.test.ts`: `describe("TD-14: …")`: every §14.3 call and import ban fires in `domain/` and `application/`, and an `application/` layer-boundary import still fails
 - [ ] The full existing suite still passes (no e2e changes)
 
 ### Wave 1: features (start after Wave 0b is merged and doc-synced)
@@ -282,7 +284,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `src/application/tag/*.test.ts` (new; input boundary only)
 - `src/composition/fr-05-08-tags.test.ts` (new)
 - `src/presentation/tag/tag-view.ts` (new): `TagView`
-- `src/presentation/tag/http/tags.ts` (new): `tagId` path decoding, the no-query-parameter check, handler bodies
+- `src/presentation/tag/http/tags.ts` (new): the strict `{ title }` transport schema for tagging (parsed before the use case; `tagId` comes only from the path), the no-query-parameter check, handler bodies. Response helpers are imported from `@/presentation/task/http/responses`, not copied or moved.
 - `src/app/api/tags/route.ts` and `src/app/api/tags/[tagId]/tasks/route.ts` (new)
 - `e2e/fr-05-08-tags-api.spec.ts` (new)
 
@@ -297,7 +299,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - [ ] wired: tagging works; case-insensitive title; COMPLETE tasks can be tagged; unknown tag or task is a `NotFoundError` with no link; tagging twice is a `ConflictError` (OQ-06)
 - [ ] wired: by-tag returns only tagged tasks, PENDING before COMPLETE, D-04 order within each group (OQ-07); unknown tag is a `NotFoundError` (OQ-08); NFR-03 copy
 - [ ] input: missing fields and unknown fields are rejected and keyed by field (`NFR-02`)
-- [ ] e2e API: `201` bare Tag, `409`, `400`; `GET /api/tags` returns `{ data }`; tagging returns `201` with the task, `404` for an unknown tag or task, `409` when repeated, `400` for a bad body; titles with `/`, `%`, spaces, `.` and `..` can be tagged (TD-15); by-tag returns `{ data }` in relative order and `404` for an unknown tag; a query parameter on either `GET` returns `400`
+- [ ] e2e API: `201` bare Tag, `409`, `400` (including malformed JSON); `GET /api/tags` returns `{ data }`; tagging returns `201` with the task, `404` for an unknown tag or task, `409` when repeated, `400` for a bad body, a blank title, or a body carrying `tagId`; titles with `/`, `%`, spaces, `.` and `..` can be tagged (TD-15); by-tag returns `{ data }` in relative order and `404` for an unknown tag; a query parameter on either `GET` returns `400`; `POST /api/tasks` with a `tags` field returns `400` (D-14)
 
 ### Wave 2: integration and tags UI (start after Wave 1 is merged and doc-synced)
 
@@ -337,15 +339,15 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Owns:**
 - `src/presentation/tag/actions.ts` (new): `createTagAction`, `tagTaskAction`
 - `src/presentation/tag/queries.ts` (new): `getTagViews`, `getTaskViewsByTag`
-- `src/presentation/tag/components/*` (new): the Tags section (create form with "Tag name" and "Add tag", tag list), and a client context that gives rows the tag list
-- `src/presentation/task/components/views/tag-view.tsx` (new): the tag picker and list; a missing or unknown `tag` shows the picker, no list and a message
-- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's tag control (a labelled select plus a button; conflict and not-found messages on the row)
+- `src/presentation/tag/components/*` (new): the Tags section (input "Tag name", button "Create tag", tag list), and a client context that gives rows the tag list
+- `src/presentation/task/components/views/by-tag-view.tsx` (new, `optimisticCreate: false`): the tag picker and list. No `tag`: picker only, no message. Unknown `tag`: picker, no list and a message.
+- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's on-demand tag control (button "Tag task" reveals a select "Tag" and a button "Apply tag"; hidden on pending rows and when no tags exist; conflict and not-found messages on the row)
 - `src/app/page.tsx`: render the Tags section and the tag-list provider, inside `<Suspense>`
 - `e2e/fr-05-08-tags-ui.spec.ts` (new)
 
-**Shared, append-only:** `src/presentation/task/components/views.ts`: one registration (`tagView`) plus its import.
+**Shared, append-only:** `src/presentation/task/components/views.ts`: one registration (`byTagView`) plus its import.
 
-**Contract to preserve:** the PR-00c accessible names and row text, and PR-01's Complete button.
+**Contract to preserve:** the PR-00c accessible names and row text, and PR-01's Complete button. The closed row control adds no row text. New accessible names ("Tag name", "Create tag", "Tag task", "Tag", "Apply tag") are pinned by TECH-SPEC §14.6, and new tests locate them with `exact: true`.
 
 **Tests:**
 - [ ] e2e UI: create a tag and see it listed; a duplicate shows the D-12 message (`@FR-05 @FR-06`)
@@ -401,7 +403,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 | `components/views.ts` | | | O | | | A | A | | | A |
 | `components/views/priority-view.tsx` | | | | | | O | | | | |
 | `components/views/overdue-view.tsx` | | | | | | | O | | | |
-| `components/views/tag-view.tsx` | | | | | | | | | | O |
+| `components/views/by-tag-view.tsx` | | | | | | | | | | O |
 | `presentation/tag/tag-view.ts`, `presentation/tag/http/*` | | | | | | | | O | | |
 | `presentation/tag/actions.ts`, `queries.ts`, `components/*` | | | | | | | | | | O |
 | `app/page.tsx` | | | O | | | | | | | O¹ |
@@ -448,7 +450,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 ## 7. Multi-agent execution
 
 - **Agents per wave:** Wave 0 had 3 (done). Wave 0b has 1, Wave 1 has 4, Wave 2 has 2. That's 7 more `slice-builder` runs, plus the orchestrator.
-- **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …". The agent file holds everything else.
+- **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …. When `pnpm check` and the full e2e suite pass, push `slice/pr-XX` and open a PR against `main` with `gh pr create` (no auto-merge, no reviewers)." The agent file holds everything else. The last sentence is the explicit ask that CLAUDE.md and `slice-builder` require before pushing. `git push` is an `ask` rule in `settings.json`, and `gh pr create` isn't allowlisted, so unattended slices stop at that step until the product owner approves the prompt or allows it.
 - **Isolation:** each slice in its own git worktree and branch (`slice/pr-XX`), cut from `main` after the previous wave's doc-sync.
   - Run `pnpm install --frozen-lockfile` in each new worktree.
   - Each slice runs e2e on its own port via `E2E_PORT`. Every run builds and starts its own server and never reuses one already on the port: a run on a busy port fails with "already used" instead of testing another checkout's code.

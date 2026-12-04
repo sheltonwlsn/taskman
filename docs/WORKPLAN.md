@@ -1,17 +1,17 @@
 # Workplan: pre-build preparation
 
-> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026. Next: build day (roadmap Wave 0), after deciding the gating TDs and OQs.
+> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026. Build has started: Wave 0 merged on Dec 4 (PRs #1 to #3), and tags were added to the plan the same day (brief v0.4). Next: roadmap Wave 0b (PR-00d).
 > Each step produces a reviewed doc (and, where noted, reusable harness assets) before the next one starts.
 
 ## Steps
 
 | # | Step | Output | Inputs needed from product owner | Status |
 |---|---|---|---|---|
-| 1 | Product brief + requirements | `docs/product/BRIEF.md` (v0.2); Task data model applied to the scaffold | Problem, users, functional + non-functional requirements, guardrails, success measures, out-of-scope | 🟢 Done. Open: OQ-01 to OQ-04, plus the proposed OQ-05 from the spec, deferred to build day; Users, Success measures and Timeline are TBD |
-| 2 | Tech spec for upcoming features | `docs/specs/TECH-SPEC.md`, `docs/specs/openapi.yaml` | Approved brief; any technical constraints not yet captured | 🟢 v0.2, after independent review (`docs/reviews/tech-spec-review-v0.1.md`). Sign-off on TD-01 to TD-12 and OQ-01 to OQ-05 is deferred to build day with the peer engineers; recommended options are the working defaults. |
+| 1 | Product brief + requirements | `docs/product/BRIEF.md` (v0.2); Task data model applied to the scaffold | Problem, users, functional + non-functional requirements, guardrails, success measures, out-of-scope | 🟢 Now v0.4 (tags: FR-05 to FR-08, D-12 to D-17). Open: OQ-01 to OQ-09; Users, Success measures and Timeline are TBD |
+| 2 | Tech spec for upcoming features | `docs/specs/TECH-SPEC.md`, `docs/specs/openapi.yaml` | Approved brief; any technical constraints not yet captured | 🟢 Now v0.3, after independent review (`docs/reviews/tech-spec-review-v0.1.md`) and a review of the tags section. Wave 0's TDs are signed off (ADR-014 to ADR-022). TD-03 to TD-05, TD-13 to TD-17 and the OQs are still open; recommended options are the working defaults. |
 | 3 | Stress test `CLAUDE.md` against brief + spec | `CLAUDE.md`, `docs/reviews/claude-md-stress-test-<date>.md` | Your draft `CLAUDE.md` | 🟢 Product owner's `CLAUDE.md` merged with the draft (Dec 4), then stress-tested a final time (`claude-md-stress-test-2026-12-04.md`, final run: all 14 findings fixed). Re-run `claude-md-stress-tester` whenever `CLAUDE.md`, the brief or the spec change. |
-| 4 | PR delivery roadmap | `docs/roadmap/DELIVERY-ROADMAP.md` | Approved spec; team/agent capacity; any sequencing constraints | 🟢 v0.1: 7 slices in 3 waves, with a file-ownership matrix and gating decisions. Plan only. |
-| 5 | Drift check: docs ↔ docs ↔ repo | `docs/reviews/drift-check-<date>.md` | — | 🟢 `drift-check-2026-12-04.md`: 23 findings (3 Missed, 0 Overbuilt, 20 Strayed, none High); all fixed. Re-run between delivery waves. |
+| 4 | PR delivery roadmap | `docs/roadmap/DELIVERY-ROADMAP.md` | Approved spec; team/agent capacity; any sequencing constraints | 🟢 Now v0.2: 10 slices in 4 waves (Wave 0 merged; tags added as PR-00d, PR-05 and PR-06), with a file-ownership matrix and gating decisions. |
+| 5 | Drift check: docs ↔ docs ↔ repo | `docs/reviews/drift-check-<date>.md` | — | 🟢 `drift-check-2026-12-04.md` (23 findings), re-run as `-r2` (17) and `-r3` (13, after Wave 0 and tags). Remaining findings are logged in each report. Re-run between delivery waves. |
 
 ## Conventions (so steps 4 and 5 are mechanical, not judgement calls)
 
@@ -29,7 +29,7 @@ Each asset is created in the step where it's first needed, then reused.
 
 | Asset | Type | Location | Created in step | Purpose |
 |---|---|---|---|---|
-| `CLAUDE.md` ✅ (draft) | Project instructions | `/CLAUDE.md` | 3 | Conventions, commands, boundaries, definition of done |
+| `CLAUDE.md` ✅ | Project instructions | `/CLAUDE.md` | 3 | Conventions, commands, boundaries, definition of done |
 | `claude-md-stress-tester` ✅ | Subagent | `.claude/agents/claude-md-stress-tester.md` | 3 | Scenario-based test of `CLAUDE.md` against the brief and spec |
 | `drift-check` ✅ | Skill | `.claude/skills/drift-check/SKILL.md` | 5 | Repeatable traceability + doc/code consistency audit |
 | `spec-reviewer` ✅ | Subagent | `.claude/agents/spec-reviewer.md` | 2 | Read-only review of a spec against the brief, `ARCHITECTURE.md`, the OpenAPI contract and the code |

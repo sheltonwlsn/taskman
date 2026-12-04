@@ -40,20 +40,20 @@ Follow Clean Architecture's dependency rule: `app → presentation → compositi
 - `src/application/` owns task and tag operations and query behaviour: one factory use case per operation (`make<Verb><Noun>`, ADR-013). It also owns the interfaces it needs (the `TaskRepository`, `TagRepository`, `Clock` and `IdGenerator` ports) and input-shape parsing (`parseInput`). Time arrives only through the injected `Clock`, and tag ids only through the injected `IdGenerator` (TD-14).
 - `src/infrastructure/` implements those interfaces: the in-memory repositories and their Maps, the system clock and the random id generator. Map access and the storage representation stay private to the adapter.
 - `src/composition/` is the entry point that wires adapters to the use cases: `container.ts` for the app, `buildContainer(deps)` for wired tests (`{ tasks, clock }` today; `{ tasks, clock, tags, ids }` from PR-00d on). No other code chooses implementations.
-- `src/presentation/` and `src/app/` are thin adapters (Server Actions, route handlers, components). HTTP-only parsing (PATCH body, TD-06 query combinations, path decoding) lives in `presentation/task/http/`; `app/api/**/route.ts` only delegates. Presentation never imports `infrastructure/`. The UI never filters, sorts or decides "overdue"; it renders what a use case returns.
+- `src/presentation/` and `src/app/` are thin adapters (Server Actions, route handlers, components). HTTP-only parsing (PATCH body, TD-06 query combinations, path decoding, the tagging body) lives in `presentation/<feature>/http/` (`task/http/`, `tag/http/`); `app/api/**/route.ts` only delegates. Presentation never imports `infrastructure/`. The UI never filters, sorts or decides "overdue"; it renders what a use case returns.
 
 Introduce a new abstraction only when it clarifies a boundary or serves a real caller. A single `TaskService` isn't used, because parallel slices need one file per operation (ADR-013).
 
 ## Behaviour to preserve
 
 - **Identity:** titles are unique and *are* the identity. Every title comparison goes through `toTaskKey()` (D-01). Never compare raw titles; never add a surrogate id (ADR-011). A duplicate create must leave the original task intact.
-- **Validation:** the public boundary is the use case. Each use case parses its own `unknown` input with `parseInput` and a strict schema (unknown fields rejected), so the UI and the API get identical checks. `presentation/task/http/` parses only HTTP shapes on top. Handle missing or blank titles explicitly. Priorities are exact uppercase (D-05); due dates are ISO 8601 with an offset (D-06).
+- **Validation:** the public boundary is the use case. Each use case parses its own `unknown` input with `parseInput` and a strict schema (unknown fields rejected), so the UI and the API get identical checks. `presentation/<feature>/http/` parses only HTTP shapes on top, and never lets a body override a path value. Handle missing or blank titles explicitly. Priorities are exact uppercase (D-05); due dates are ISO 8601 with an offset (D-06).
 - **No leaks (NFR-03):** protect stored state from mutation through inputs **and** returned values. Copy incoming `Date`s; repositories return copies; use cases return new arrays. Pay particular attention to mutable dates.
 - **Time (NFR-01):**
   - Overdue queries use the injected clock, read once per call. A task due exactly at the current time is not overdue (D-03).
   - Never call `Date.now()`, `Date()`, `new Date()` with no arguments, or `performance.now()` in `domain/` or `application/`. The same goes for `crypto.randomUUID()` and `Math.random()`: ids come from the `IdGenerator` (TD-14).
   - Never add a test-only clock, time override or seeding route to production code.
-- **Ordering (NFR-04):** only through `domain/task/ordering.ts`. Overdue sorts by explicit priority rank (`PRIORITY_RANK`, HIGH to LOW; never alphabetical, never the index in `PRIORITIES`), then due date, then title tie-break (D-10). Titles compare by code unit on `toTaskKey`, never with `localeCompare` (TD-02). The "Sort by index" comment in `task.ts` is stale until PR-00a.
+- **Ordering (NFR-04):** only through `domain/task/ordering.ts`. Overdue sorts by explicit priority rank (`PRIORITY_RANK`, HIGH to LOW; never alphabetical, never the index in `PRIORITIES`), then due date, then title tie-break (D-10). Titles compare by code unit on `toTaskKey`, never with `localeCompare` (TD-02).
 - **Errors:** the core throws `ValidationError`, `NotFoundError` or `ConflictError`. Detect them with the `is*` guards, **never `instanceof`** (Next.js bundles can hold duplicate classes, ADR-008). Map them only in `presentation/shared/errors.ts`. For the same reason, keep no data in module scope (the per-bundle `container` memo is fine); process data lives only in `globalThis.__taskManagerRepos`.
 
 ## Next.js specifics
@@ -65,7 +65,7 @@ Introduce a new abstraction only when it clarifies a boundary or serves a real c
 ## Scope and decisions
 
 - Build only what a requirement (FR/NFR/D) or technical decision (TD) cites. Binding exclusions:
-  - the brief's **Out of scope** list: no edit, rename, delete or reopen; no new status or priority value; no auth, ownership or persistence technology. The Task model fixes four attributes, so no new attribute (ADR-011);
+  - the brief's **Out of scope** list: no edit, rename, delete or reopen; no new status or priority value; no UI or API features beyond the thin entry points; no auth, ownership, concurrent access or persistence technology. The Task model fixes four attributes, so no new attribute (ADR-011);
   - for tags (D-17): no tag rename or delete, no untagging, no tag attribute beyond the name, no filtering of the tag list, no tagging at task creation, no combining the tag query with other queries;
   - spec §13: no pagination, no `GET` for one task, no generic filtering, no media-type checks.
 - **TDs:** a decision in your task brief or from the product owner wins. Otherwise use the spec's recommended option and say so. If a request implies a different option, name the TD and the cons the spec lists for it, and ask.
@@ -83,7 +83,7 @@ Introduce a new abstraction only when it clarifies a boundary or serves a real c
   - *Orchestrator* (on `main`, between waves): review slice PRs, run the full suite, do doc-sync and edit shared docs per roadmap §4 and §7, and nothing else. Never merge slices into `main` locally (roadmap §7).
   - *Interactive session with the product owner*: treat these rules as defaults, and ask before touching files outside the current slice. Sessions without a slice use `E2E_PORT=3100`, one session per port.
 - **Keep changes focused.** One PR = one roadmap slice, on branch `slice/pr-XX` from `main`. Slice agents never merge or push to `main`. Slices reach `main` through GitHub PRs, which the product owner merges (or asks the orchestrator to merge).
-- **Ownership:** your slice card's **Owns** list and the roadmap §5 matrix are the only ownership source, plus one appended entry in each file listed under "Shared, append-only", with the import lines that entry needs (add only; never edit or reorder existing lines). Any other file (`package.json`, the lockfile, `AGENTS.md`, a new shared helper, `ARCHITECTURE.md`, `openapi.yaml`): stop and report. List shared-doc changes for the doc-sync step (roadmap §4). If Next.js regenerates `AGENTS.md`, leave it out of your commit and mention it in the report.
+- **Ownership:** your slice card's **Owns** list and the roadmap §5 matrix are the only ownership source, plus one appended entry in each file listed under "Shared, append-only", with the import lines that entry needs (add only; never edit or reorder existing lines). Any other file (`package.json`, the lockfile, `AGENTS.md`, a new shared helper, `ARCHITECTURE.md`, `openapi.yaml`): stop and report. List shared-doc changes for the doc-sync step (roadmap §4). If Next.js regenerates `AGENTS.md`, leave it out of your commit and mention it in the report (this overrides AGENTS.md's own advice to commit it).
 - **Verify behaviour through the public application API.** Wired-use-case tests in `src/composition/*.test.ts` drive the use cases with the in-memory repository and a fixed clock. Use the other levels only where the spec matrix (§10.3) names them:
   - domain unit tests for pure rules and boundaries;
   - input-boundary tests in `src/application/**/*.test.ts` (parsing only);
@@ -98,5 +98,5 @@ Introduce a new abstraction only when it clarifies a boundary or serves a real c
   - `pnpm check` and the full e2e suite green (never skip, weaken or `.only` a test);
   - work committed on your branch.
 
-  Don't push or open the PR unless asked. Put the PR body, following `.github/pull_request_template.md`, in your report.
+  Don't push or open the PR unless your brief asks; roadmap §7 briefs do. Put the PR body, following `.github/pull_request_template.md`, in your report.
 - **Report** what changed (files, requirement IDs), what you verified (commands and results), defaults assumed for open TDs/OQs, and any trade-off worth discussing.

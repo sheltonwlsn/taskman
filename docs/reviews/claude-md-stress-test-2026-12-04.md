@@ -13,6 +13,8 @@ Before acting, the author checked the findings that would change behaviour:
 - `config-shared.js` has `agentUpgrade: 'security'`;
 - `playwright.config.ts` hard-coded port 3100 with `reuseExistingServer: !CI`.
 
+> **Note (Dec 4, 2026):** this table's dispositions cite rule numbers and section names ("rule 10", "DoD") from the pre-merge draft of CLAUDE.md. The merged CLAUDE.md is organised by topic, so those numbers no longer exist. Kept as a historical record.
+
 | # | Sev. | Finding (short) | Disposition |
 |---|---|---|---|
 | 1 | Major | Parallel e2e collide on :3100; fresh worktrees lack `node_modules` | **Fixed:** `E2E_PORT` in `playwright.config.ts`; CLAUDE.md commands; slice-builder; roadmap §7. Adding `pnpm install` to the shared permission allowlist is **left to the product owner** (permission settings). |

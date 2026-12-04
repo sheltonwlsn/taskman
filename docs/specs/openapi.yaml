@@ -148,8 +148,8 @@ paths:
         in: path
         required: true
         description: |
-          The tag id returned by createTag. Opaque: clients must not parse it. An unknown
-          id returns 404; a malformed percent-escape returns 400.
+          The tag id returned by createTag. Opaque: clients must not parse it. Any value
+          that matches no tag returns 404.
         schema: { type: string, minLength: 1 }
     get:
       operationId: listTasksByTag
@@ -175,7 +175,8 @@ paths:
         identity (D-01) and, being in the body, has none of the path limits of
         `/api/tasks/{title}`. Links are permanent (D-15). Tagging a task that already carries
         the tag returns 409 (OQ-06, provisional). The body is parsed as JSON whatever the
-        Content-Type (TD-12).
+        Content-Type (TD-12). The tag always comes from the path: a body carrying `tagId`, or
+        any other field than `title`, returns 400. A blank title returns 400.
       requestBody:
         required: true
         content:

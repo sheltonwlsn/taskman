@@ -27,7 +27,7 @@ Run, and include the results in the report. First run `pnpm install --frozen-loc
 - `pnpm check`;
 - the full e2e suite: `E2E_PORT=<port> pnpm test:e2e`, using your slice's port from the roadmap §7 table. Write the port prefix exactly like that: it's the form the permission allowlist matches. Never share a port with another worktree. If a run fails with "already used", another session holds your port: stop and report, and never kill its server. While iterating, `E2E_PORT=<port> pnpm exec playwright test <files>` is fine, but the full suite must pass before you report DONE.
 
-Everything must pass. Don't skip, weaken or `.only` a test to make it pass. Then commit on `slice/pr-XX`. Don't push or open a PR unless asked.
+Everything must pass. Don't skip, weaken or `.only` a test to make it pass. Then commit on `slice/pr-XX`. Don't push or open a PR unless your brief asks (roadmap §7 briefs do: push `slice/pr-XX`, then `gh pr create --base main`, no auto-merge). If the push or PR step is denied, stop and report the exact error; never work around it.
 
 ## Report (your final message)
 
