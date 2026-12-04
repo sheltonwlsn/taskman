@@ -1,31 +1,25 @@
-import { connection } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { getContainer } from "@/composition/container";
-import { httpStatusFor, toErrorPayload } from "@/presentation/shared/errors";
 import { getRequestContext } from "@/presentation/shared/request-context";
+import { queryTasks } from "@/presentation/task/http/query";
+import { collection, json, readJsonBody, withProblemDetails } from "@/presentation/task/http/responses";
 import { toTaskView } from "@/presentation/task/task-view";
 
 /**
  * HTTP adapter over the same use cases the UI uses. Exists so non-web clients
  * (scripts, agents, a future mobile app) have a stable contract that Server
- * Actions do not provide.
+ * Actions do not provide. Contract: docs/specs/openapi.yaml. HTTP-only parsing
+ * lives in presentation/task/http/; this file only delegates.
  */
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection();
-  try {
-    const tasks = await getContainer().listTasks(await getRequestContext());
-    return Response.json({ data: tasks.map(toTaskView) });
-  } catch (error) {
-    return Response.json({ error: toErrorPayload(error) }, { status: httpStatusFor(error) });
-  }
+  return withProblemDetails(async () => collection(await queryTasks(request.nextUrl.searchParams)));
 }
 
 export async function POST(request: Request) {
-  try {
-    const body: unknown = await request.json().catch(() => null);
-    const task = await getContainer().createTask(await getRequestContext(), body);
-    return Response.json({ data: toTaskView(task) }, { status: 201 });
-  } catch (error) {
-    return Response.json({ error: toErrorPayload(error) }, { status: httpStatusFor(error) });
-  }
+  return withProblemDetails(async () => {
+    const task = await getContainer().createTask(await getRequestContext(), await readJsonBody(request));
+    return json(toTaskView(task), 201);
+  });
 }
