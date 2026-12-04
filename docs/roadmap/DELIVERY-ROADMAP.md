@@ -1,12 +1,12 @@
 # Delivery Roadmap: Task operations
 
-Dec 4, 2026 · **Status: v0.1, plan only, no code.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.2](../specs/TECH-SPEC.md) and [BRIEF v0.2](../product/BRIEF.md).
+Dec 4, 2026 · **Status: v0.1.2, plan only, no code.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.2.2](../specs/TECH-SPEC.md) and [BRIEF v0.3](../product/BRIEF.md).
 
 > The TDs and OQs are deferred to build day. Every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
 
 ## 1. Summary
 
-**7 slices in 3 waves.** Each wave's slices share no files (except declared append-only lines), so they can run as parallel `slice-builder` agents, each in its own git worktree.
+**7 slices in 3 waves.** Each wave's slices share no files (except declared append-only entries and their imports), so they can run as parallel `slice-builder` agents, each in its own git worktree.
 
 ```mermaid
 flowchart LR
@@ -149,7 +149,7 @@ flowchart LR
 | | |
 |---|---|
 | Wave | 1 (parallel with PR-02, PR-03) |
-| Delivers | FR-02 (all criteria), D-02, D-01 lookup, TD-03, TD-05 |
+| Delivers | FR-02 (all criteria), D-02, D-01 lookup, D-11 (PATCH carries a body), TD-03, TD-05 |
 | Spec | §3.2, §5, §8.1; TD-03, TD-05 |
 | Depends on | PR-00a, PR-00b, PR-00c |
 | Gated by | TD-03, TD-05, OQ-04, OQ-05 (defaults in §2) |
@@ -166,12 +166,12 @@ flowchart LR
 - `src/presentation/task/components/task-row.tsx`: the Complete button and its optimistic flip
 - `e2e/fr-02-complete.spec.ts` (new)
 
-**Shared, append-only:** `src/composition/container.ts`, one line (`completeTask: makeCompleteTask(deps)`).
+**Shared, append-only:** `src/composition/container.ts`: one entry (`completeTask: makeCompleteTask(deps)`) plus its import.
 
 **Tests:** every FR-02 row of TECH-SPEC §10.3:
 - [ ] domain and wired: becomes COMPLETE; already COMPLETE returns `ConflictError` with no change; unknown title returns `NotFoundError` with no change; case-insensitive lookup
 - [ ] contract: atomic update; a key change throws a plain `Error`; returns a copy
-- [ ] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, malformed escape returns `400`; an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
+- [ ] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, a PATCH with no body returns `400` (D-11), malformed escape returns `400`; an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
 - [ ] e2e UI: the Complete button flips the row; COMPLETE rows have no button
 
 #### PR-02: FR-03 List by priority
@@ -191,8 +191,8 @@ flowchart LR
 - `src/presentation/task/components/views/priority-view.tsx` (new)
 - `e2e/fr-03-list-by-priority.spec.ts` (new)
 
-**Shared, append-only:**
-- `container.ts`: one line
+**Shared, append-only** (each entry plus the import lines it needs):
+- `container.ts`: one entry
 - `http/query.ts`: one dispatch entry
 - `presentation/task/queries.ts`: one function
 - `components/views.ts`: one registration
@@ -221,7 +221,7 @@ flowchart LR
 - `src/presentation/task/components/views/overdue-view.tsx` (new)
 - `e2e/fr-04-overdue.spec.ts` (new)
 
-**Shared, append-only:** the same four files as PR-02, one line each.
+**Shared, append-only:** the same four files as PR-02, one entry each plus the import lines it needs.
 
 **Fixtures:** COMPLETE tasks are built directly, as in PR-02.
 
@@ -263,7 +263,7 @@ Slices list the doc changes they need in their PR description. Exception: PR-00b
 
 ## 5. File-ownership matrix
 
-O = owns, A = append-only line, blank = must not touch.
+O = owns, A = one appended entry plus the import lines it needs, blank = must not touch.
 
 | File | 00a | 00b | 00c | 01 | 02 | 03 | 04 |
 |---|---|---|---|---|---|---|---|
@@ -322,6 +322,7 @@ O = owns, A = append-only line, blank = must not touch.
 | NFR-02 malformed JSON | PR-00b |
 | Entry points / TD-11 hydration | PR-00c |
 | D-01 to D-10 | Provisional ones (D-01, D-10) are pinned by tests in PR-00a, PR-01 and PR-03 |
+| D-11 REST/OpenAPI conventions | Delivered for `POST` (JSON body); PR-00b (TD-07 response and error format), PR-01 (PATCH with a body) |
 
 ## 7. Multi-agent execution
 
@@ -335,7 +336,7 @@ O = owns, A = append-only line, blank = must not touch.
     | Slice | PR-00a | PR-00b | PR-00c | PR-01 | PR-02 | PR-03 | PR-04 | Orchestrator on `main` |
     |---|---|---|---|---|---|---|---|---|
     | `E2E_PORT` | 3110 | 3111 | 3112 | 3101 | 3102 | 3103 | 3104 | 3100 (default) |
-- **Merge order within a wave:** any order, because ownership is disjoint. Resolve the append-only lines by keeping both.
+- **Merge order within a wave:** any order, because ownership is disjoint. Resolve conflicts on append-only entries and their imports by keeping both sides.
 - **Between waves**, the orchestrator:
   1. merges;
   2. runs `pnpm check` and `pnpm test:e2e` on `main`;
@@ -350,3 +351,4 @@ O = owns, A = append-only line, blank = must not touch.
   - `lifecycle.ts` is created by FR-02, not stubbed;
   - shared docs move to a doc-sync step.
 - **v0.1.1 (Dec 4, 2026):** §7: e2e never reuses a server on its port (a busy port fails the run); each port has matching allow rules in `.claude/settings.json`.
+- **v0.1.2 (Dec 4, 2026):** From drift-check re-run findings #1 and #2. D-11 is traced (PR-01 card, §6 coverage). An append-only entry may add the import lines it needs, so Wave 1 registrations compile. Header inputs updated to spec v0.2.2 and brief v0.3.

@@ -17,7 +17,7 @@ You implement **one** roadmap slice in this repository. Other agents may be impl
 ## While building
 
 - **Test first:** write the card's tests, with IDs in the Vitest `describe` title or the Playwright `tag` (e2e tests also get `@new`). Watch them fail for the right reason, then implement.
-- Edit **only** owned files, plus the one line named in any shared, append-only file. If correct implementation needs any other file, **stop and report**: name the file and why. Don't work around it.
+- Edit **only** owned files, plus the one entry named in each shared, append-only file and the import lines it needs. Add only: never edit or reorder existing lines. If correct implementation needs any other file, **stop and report**: name the file and why. Don't work around it.
 - Never decide an open question, add an attribute, add a dependency or build anything the card and spec don't ask for. If the spec is ambiguous or wrong, stop and report rather than guess.
 - Match existing patterns, for example the factory use cases, `parseInput`, the `is*` error guards, `toTaskView`.
 

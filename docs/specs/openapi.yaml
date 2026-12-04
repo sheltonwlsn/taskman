@@ -7,7 +7,7 @@ info:
     docs/specs/TECH-SPEC.md §8 (TD-05, TD-06, TD-07); requirement IDs refer to
     docs/product/BRIEF.md. DRAFT until the TECH-SPEC technical decisions are signed off.
 
-    Conventions: resource-oriented URLs; create/update requests always carry a
+    Conventions (D-11 in the brief: REST and OpenAPI): resource-oriented URLs; create/update requests always carry a
     JSON body; single resources are returned bare; collections as `{ data: [...] }`;
     errors as RFC 9457 Problem Details (`application/problem+json`).
 servers:

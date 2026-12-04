@@ -1,10 +1,10 @@
 # Tech Spec: Task operations (FR-01 to FR-04)
 
-Dec 4, 2026 · **Status: Draft v0.2.1.** The §2 decisions and the brief's open questions are deferred to build day with the peer engineers. Until then, each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.2.2.** The §2 decisions and the brief's open questions are deferred to build day with the peer engineers. Until then, each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
-| Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.2: FR-01 to FR-04, NFR-01 to NFR-04, decisions D-01 to D-10 |
+| Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.3: FR-01 to FR-04, NFR-01 to NFR-04, decisions D-01 to D-11 |
 | Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-013 |
 | API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8) |
 | Review | [`docs/reviews/tech-spec-review-v0.1.md`](../reviews/tech-spec-review-v0.1.md): independent review of v0.1 and what was done with each finding |
@@ -218,7 +218,7 @@ Behaviour is built and tested (D-01, D-05, D-06, D-07). Changes from this spec, 
 
 ## 8. HTTP API contract (REST, OpenAPI 3.1)
 
-Conventions:
+Conventions (D-11, from the brief):
 - Resource-oriented URLs.
 - Create and update methods always carry a JSON request body.
 - Standard status codes.
@@ -235,7 +235,7 @@ Conventions:
 
 ### 8.1 TD-05: Resource identity in the API
 
-Step 2 originally proposed `POST /api/tasks/complete` with `{ title }` in the body. Your REST requirement changes the recommendation:
+Step 2 originally proposed `POST /api/tasks/complete` with `{ title }` in the body. D-11 (REST and OpenAPI conventions; create and update requests carry a JSON body) changes the recommendation:
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -386,6 +386,7 @@ Use-case tests need a repository. The layer rule forbids `application/` from imp
 | FR-02 / TD-03 atomic update; identity change rejected | contract | if `change` throws, nothing is written; a key change throws a plain `Error` |
 | FR-02 / TD-05 title with `/`, `%` or spaces; malformed escape | e2e API | PATCH with an encoded title succeeds; a malformed escape returns 400 |
 | FR-02 / NFR-02 extra field, or `status` other than COMPLETE | e2e API | `400` |
+| FR-02 / D-11 PATCH with no body | e2e API | `400` problem+json; the task is unchanged |
 | FR-02 UI | e2e | Complete button flips the row; no button on COMPLETE rows |
 | FR-03 only PENDING; only that priority | wired use case | a fixture with mixed statuses and priorities |
 | FR-03 / D-04 ordering, including the pinned TD-02 tie-break | wired use case | due date ascending, nulls last, title tie-break |
@@ -457,6 +458,7 @@ The brief excludes editing, renaming, deleting, reopening, authentication and pe
 
 ## Changelog
 
+- **v0.2.2 (Dec 4, 2026):** Traced D-11 (brief v0.3): cited in §8 and TD-05, new §10.3 row for a PATCH with no body. The header cites ADR-013 (one use case per file).
 - **v0.2.1 (Dec 4, 2026):** Adjustments from roadmap slicing for parallel safety:
   - §6 fixtures build COMPLETE tasks directly;
   - `lifecycle.ts` is created by FR-02;

@@ -24,7 +24,7 @@ PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`: <title>
 
 - [ ] `pnpm check` passes
 - [ ] Full e2e suite passes on the slice's `E2E_PORT` (roadmap §7)
-- [ ] Only files owned by this slice changed (plus declared append-only lines)
+- [ ] Only files owned by this slice changed (plus declared append-only entries and their imports)
 - [ ] No business rules outside `domain/` / `application/`
 - [ ] Owned docs updated; shared-doc changes (ARCHITECTURE ADRs and directory map, `openapi.yaml`) listed below for the doc-sync step
 

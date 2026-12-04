@@ -14,7 +14,7 @@
 **Owns (may create or edit):**
 - `path/…`
 
-**Shared, append-only:** `path/…` (one line, which line)
+**Shared, append-only:** `path/…` (one entry plus its imports; name the entry)
 
 **Must not touch:** files owned by parallel slices (list them), plus anything not listed above.
 

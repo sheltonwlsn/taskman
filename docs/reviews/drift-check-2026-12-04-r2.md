@@ -7,7 +7,15 @@ Read-only audit following `.claude/skills/drift-check/SKILL.md`. There are no Hi
 - **Not counted:** FR-02 to FR-04, PR-00a/b/c and the files they create don't exist yet. That is expected: every missing path in the docs is a "(new)" file in a roadmap slice.
 - **Earlier report today:** `drift-check-2026-12-04.md` was re-verified item by item. 20 of its 23 "Fixed" dispositions hold. Three (#2, #5, #9) are only partly fixed, and they reappear below as #7, #1 and #3.
 
-**Status: reported, not fixed.** Fixes are a separate, explicit step (skill rule).
+**Status:** #1 and #2 are fixed (see Dispositions). The rest are reported, not fixed: fixes are a separate, explicit step (skill rule).
+
+## Dispositions
+
+| # | Disposition |
+|---|---|
+| 1 | **Fixed** at the product owner's request.<br>- D-11 is cited in spec §8 conventions and TD-05, and in the openapi description.<br>- New §10.3 row: "FR-02 / D-11 PATCH with no body → 400", added to the PR-01 card (Delivers and Tests).<br>- Roadmap §6 has a D-11 row.<br>- The spec header cites BRIEF v0.3, D-01 to D-11.<br>- Spec bumped to v0.2.2, roadmap to v0.1.2 (this also fixes the header half of #4). |
+| 2 | **Fixed** at the product owner's request. An append-only entry may add the import lines it needs; existing lines are never edited or reordered. Updated in CLAUDE.md, slice-builder, the `pr-roadmap` skill, the PR-01/02/03 cards, the §5 legend, merge guidance, the slice template and the PR template. |
+| 3–17 | Open. |
 
 ## Findings
 
