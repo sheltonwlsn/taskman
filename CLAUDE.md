@@ -16,6 +16,8 @@ Create, complete and query tasks. Next.js 16.5 (App Router, `cacheComponents` on
 | As-built architecture, ADRs, playbooks | `docs/ARCHITECTURE.md` |
 | Which slice, what order, which files you own | `docs/roadmap/DELIVERY-ROADMAP.md` (slice cards, §5 ownership matrix, §7 ports) |
 
+**Not a source:** `bootstrap/` holds the transcript of the scaffolding session. It's a historical record, superseded by the docs above. Never read it, and exclude it from repo-wide searches (`grep -r --exclude-dir=bootstrap`, `rg -g '!bootstrap'`). Reads are denied in `.claude/settings.json`.
+
 The spec and roadmap describe the **target**. Code that lags behind a slice that hasn't merged yet is expected, not a conflict. **Stop and report** only when two docs disagree on what to build. Say which side the precedence favours (brief on scope, spec on design, roadmap on files and order), but don't apply it yourself.
 
 ## Commands
