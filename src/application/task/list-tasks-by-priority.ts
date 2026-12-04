@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { compareByDueDateNullsLast, compareByTitleKey } from "@/domain/task/ordering";
-import { PRIORITIES, type Task } from "@/domain/task/task";
+import type { Task } from "@/domain/task/task";
 import type { RequestContext } from "../shared/request-context";
 import { parseInput } from "../shared/parse-input";
+import { priorityInput } from "./priority-input";
 import type { TaskRepository } from "./task-repository";
 
 /**
@@ -10,7 +11,7 @@ import type { TaskRepository } from "./task-repository";
  * lists the allowed values. Strict: unknown fields are rejected (NFR-02).
  */
 export const listTasksByPriorityInput = z.strictObject({
-  priority: z.enum(PRIORITIES, { error: "Priority must be one of HIGH, MEDIUM, LOW." }),
+  priority: priorityInput,
 });
 export type ListTasksByPriorityInput = z.input<typeof listTasksByPriorityInput>;
 

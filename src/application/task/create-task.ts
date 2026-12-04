@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { PRIORITIES, createTask, type Task } from "@/domain/task/task";
+import { createTask, type Task } from "@/domain/task/task";
 import type { RequestContext } from "../shared/request-context";
 import { parseInput } from "../shared/parse-input";
+import { priorityInput } from "./priority-input";
 import type { TaskRepository } from "./task-repository";
 
 /**
@@ -12,7 +13,7 @@ import type { TaskRepository } from "./task-repository";
 export const createTaskInput = z.strictObject({
   title: z.string({ error: "Title is required." }),
   // D-05: exact uppercase values only.
-  priority: z.enum(PRIORITIES, { error: "Priority must be one of HIGH, MEDIUM, LOW." }),
+  priority: priorityInput,
   // D-06: ISO 8601 with an explicit offset ("Z" or "+01:00"); date-only is rejected.
   dueDate: z.iso
     .datetime({

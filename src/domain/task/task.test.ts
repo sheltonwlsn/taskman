@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { ValidationError } from "../shared/errors";
+import { isValidationError } from "../shared/errors";
 import { createTask, toTaskKey } from "./task";
+
+/** Errors are detected with the `is*` guards, never class identity (ADR-008). */
+function thrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return error;
+  }
+  return expect.unreachable("expected the call to throw");
+}
 
 describe("FR-01 / D-07: createTask", () => {
   it("trims the title, starts PENDING and defaults to no due date", () => {
@@ -10,13 +20,13 @@ describe("FR-01 / D-07: createTask", () => {
   });
 
   it.each(["", "   ", "\n\t"])("rejects a blank title (%j)", (title) => {
-    expect(() => createTask({ title, priority: "LOW" })).toThrow(ValidationError);
+    expect(thrownBy(() => createTask({ title, priority: "LOW" }))).toSatisfy(isValidationError);
   });
 
   it("rejects an invalid due date", () => {
-    expect(() =>
-      createTask({ title: "x", priority: "LOW", dueDate: new Date("not a date") }),
-    ).toThrow(ValidationError);
+    expect(
+      thrownBy(() => createTask({ title: "x", priority: "LOW", dueDate: new Date("not a date") })),
+    ).toSatisfy(isValidationError);
   });
 
   it("does not share the caller's Date instance", () => {

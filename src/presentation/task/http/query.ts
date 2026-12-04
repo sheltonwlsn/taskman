@@ -39,8 +39,9 @@ function defineQuery<S extends z.ZodObject>(
 }
 
 /**
- * The dispatch table. Each FR slice appends one entry (FR-03, FR-04); until
- * then only `{}` (all tasks, insertion order) is supported.
+ * The dispatch table: one entry per supported combination (TD-06). `{}` lists
+ * all tasks in insertion order; FR-03 lists PENDING tasks of one priority;
+ * FR-04 lists overdue tasks.
  */
 const TASK_QUERIES: readonly TaskQuery[] = [
   defineQuery("(no parameters)", z.strictObject({}), (ctx) => getContainer().listTasks(ctx)),
