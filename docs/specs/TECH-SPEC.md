@@ -626,7 +626,7 @@ Details for option A:
 - **Row control, opened on demand.** Each row has a button "Tag task". Clicking it reveals, for that row only, a select labelled "Tag" and a button "Apply tag". A conflict or not-found result shows its message on that row.
   - The control is hidden on pending (optimistic) rows, and when no tags exist.
   - Opening on demand means tag names are rendered once, not once per row (R-10). The closed control also adds no text that existing tests match rows on (`filter({ hasText: title })`).
-- **Accessible names are pinned:** "Tag name", "Create tag", "Tag task", "Tag" and "Apply tag". None contains "Title", "Priority" or "Add task", which existing tests locate without `exact`. New tests use `exact: true`. These names join the PR-00c contract to preserve.
+- **Accessible names are pinned** in one place: the PR-00c "Contract to preserve" in the roadmap. The tag names are "Tag name", "Create tag", "Tag task", "Tag" and "Apply tag". None contains "Title", "Priority" or "Add task", which existing tests locate without `exact`; new tests use `exact: true`.
 - **Wiring:** Server Actions `createTagAction` and `tagTaskAction` live in `presentation/tag/actions.ts`, and reads in `presentation/tag/queries.ts`. After a write, `refresh()` re-renders the current view, so a newly tagged task appears in an open tag view.
 - **Rows don't show their tags** (OQ-09 default).
 
@@ -641,7 +641,7 @@ Details for option A:
 
 ## Changelog
 
-- **v0.3.4 (Dec 4, 2026):** Wave 2 doc-sync. Everything in the spec is built. TD-17 is built on its default (ADR-030), and the store-upgrade test exists.
+- **v0.3.4 (Dec 4, 2026):** Wave 2 doc-sync. Everything in the spec is built. TD-17 is built on its default (ADR-030), and the store-upgrade test exists. §14.6 points to the roadmap's PR-00c contract as the single list of pinned names (drift r5 #6).
 - **v0.3.3 (Dec 4, 2026):** From drift-check r4: a blank `tagId` is a `400` (§14.5), and R-1 is restated for shipped FR-04.
 - **v0.3.2 (Dec 4, 2026):** Wave 1 doc-sync. §1 traceability shows FR-02 to FR-04 built, and FR-05 to FR-08 built through the core and API. §2 marks TD-03 to TD-05 and TD-13 to TD-16 as built on defaults (ADR-023 to ADR-029).
 - **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.

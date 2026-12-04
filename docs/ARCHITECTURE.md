@@ -103,7 +103,7 @@ src/
     tag/http/tags.ts                 /api/tags handlers: strict { title } tagging body, no-query-parameter rule (TD-15, TD-16)
     tag/queries.ts                   reads for Server Components (tags, tasks by tag)
     tag/actions.ts                   Server Actions (createTagAction, tagTaskAction)
-    tag/components/                  TagListProvider + tags context (one tag list for the page), TagsSection,
+    tag/components/                  TagListProvider + tags context (one shared tag list for the section and the rows), TagsSection,
                                      CreateTagForm, TagTaskControl (the on-demand row control, TD-17)
   app/
     page.tsx, layout.tsx             thin: compose presentation components; page passes searchParams down and
@@ -136,7 +136,7 @@ docs/ARCHITECTURE.md                 this file
 **Write** (completing a task in the UI): `TaskRow`'s Complete button flips the row optimistically → `completeTaskAction({ title })` → `container.completeTask` → `refresh()`. On an error the row reverts and shows the message.
 
 **Tags in the UI** (TD-17 A, everything on `/`):
-- `app/page.tsx` → `<Suspense>` → `TagListProvider` (reads `getTagViews()` once and shares it through a client context) → `TasksSection` and `TagsSection`.
+- `app/page.tsx` → `<Suspense>` → `TagListProvider` (reads `getTagViews()` and shares it through a client context with the Tags section and every row's tag control) → `TasksSection` and `TagsSection`. On `view=tag`, the by-tag view reads the tags once more for its own picker, which keeps it a self-contained Server Component; the store is in memory, so the extra read is cheap.
 - **Create:** `CreateTagForm` ("Tag name", "Create tag") → `createTagAction` → `container.createTag` → `refresh()`. No optimistic UI; field errors are linked with `aria-describedby`.
 - **Tag a task:** a row's "Tag task" button opens `TagTaskControl` for that row only (select "Tag", button "Apply tag"; hidden on pending rows and when no tags exist) → `tagTaskAction` → `container.tagTask` → `refresh()`. A conflict or not-found message shows on that row.
 - **View:** `/?view=tag&tag={id}` → `views/by-tag-view.tsx` renders its own picker (navigation "Choose a tag") → `getTaskViewsByTag()` → `container.listTasksByTag`. No `tag`: picker only. Unknown `tag`: picker, no list, message.
@@ -242,6 +242,7 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 - **Single instance only.** Two replicas would each have their own data. Move to a real store before scaling out.
 - **No auth, no ownership.** Anyone who can reach the server is `local-user`, and all tasks are shared.
 - **Fully built, on provisional rules.** FR-01 to FR-08 are built through both entry points (all roadmap waves merged, Dec 4, 2026). Several decisions run on defaults pending product-owner sign-off: ADR-023 to ADR-030, and OQ-01 to OQ-09 in the brief.
+- **Very large tag names:** names have no length limit (D-13), but Server Actions reject bodies over 1 MB by default, so a name over about 1 MB can be created through the API and not through the UI (TECH-SPEC R-10, accepted).
 - **A malformed percent-escape in `/api/tasks/{title}`** gets the framework's plain-text `500`, not a Problem body (TECH-SPEC §8.1, accepted by the product owner).
 - **Provisional rules** are coded in one place each, pending the brief's open questions:
   - title identity (OQ-01, in `toTaskKey`)
@@ -284,7 +285,7 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 | ADR-027 | 2026-12-04 | **TD-14:** tag ids come from an injected `IdGenerator` (`randomIdGenerator` uses `crypto.randomUUID()`). Lint bans random-id calls and imports (`crypto`, `uuid`, `nanoid`) in `domain/` and `application/`, merged into the existing boundary rule. **Default, pending sign-off.** | Deterministic tests; mirrors the `Clock` | Randomness hides in an allowed dependency |
 | ADR-028 | 2026-12-04 | **TD-15:** tagging is `POST /api/tags/{tagId}/tasks` with a strict `{ title }` body, parsed before the use case; `tagId` comes only from the path. **Default, pending sign-off.** | Every title works (no path limits); a body can't override the path | OQ-06 decided "accept" (idempotent tagging) |
 | ADR-029 | 2026-12-04 | **TD-16:** a tag's tasks are `GET /api/tags/{tagId}/tasks`; any query parameter is a `400`. **Default, pending sign-off.** | Same resource as tagging; `404` for an unknown tag is natural | Tag queries need combining with other filters |
-| ADR-030 | 2026-12-04 | **TD-17:** the tags UI lives on `/`: a Tags section, a `view=tag` view registered in the TD-09 registry (`optimisticCreate: false`), and an on-demand "Tag task" control per row. One `TagListProvider` inside the page's `<Suspense>` shares the tag list. Rows don't show their tags (OQ-09 default). **Default, pending sign-off.** | One page like every other operation; names render once, not per row (R-10) | OQ-09 decided "show", or tags need their own page |
+| ADR-030 | 2026-12-04 | **TD-17:** the tags UI lives on `/`: a Tags section, a `view=tag` view registered in the TD-09 registry (`optimisticCreate: false`), and an on-demand "Tag task" control per row. One `TagListProvider` inside the page's `<Suspense>` shares the tag list with the section and the rows (the by-tag view reads it again for its picker). Rows don't show their tags (OQ-09 default). **Default, pending sign-off.** | One page like every other operation; names render once, not per row (R-10) | OQ-09 decided "show", or tags need their own page |
 
 ## Open questions
 

@@ -66,7 +66,7 @@ flowchart LR
 | **OQ-07** order within a status group | PR-05 | D-04 order: due date, no due date last, then title |
 | **OQ-08** unknown tag in FR-08 | PR-05 | Not found: `404` |
 | TD-17 tags UI placement | PR-06 | A (everything on `/`) |
-| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show": re-plan PR-06 before it starts, and rework shipped PR-05 code:** `TaskView` and the openapi `Task` schema would change. |
+| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show", rework shipped code:** `TaskView`, the openapi `Task` schema and the PR-06 rows would change. |
 | **OQ-01** title normalisation | None (one function, `toTaskKey`) | Provisional D-01. If changed, the pinned ordering test (PR-00a) and the case-variant link contract case (PR-00d) update in the same change (R-4, R-7). |
 
 ## 3. Slices
@@ -137,7 +137,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 
 **Owns:** `src/app/page.tsx`; `src/presentation/task/components/*` (`CreateTaskForm` with `PendingTasksProvider`, `TaskList`, `TaskRow`, `ViewSelector`, `LocalTime`, `tasks-section.tsx`, `views.ts`, `views/all-view.tsx`; `tasks-panel.tsx` removed); `e2e/entry-points.spec.ts` (new).
 
-**Contract to preserve (for later slices too):** the accessible names "Title", "Priority", "Due date (optional)", "Add task"; a list labelled "Tasks"; row text with the title, priority, status and "No due date"; the Title field cleared after a successful create; `aria-describedby` and `aria-invalid` on field errors. Later slices added: "Complete" (PR-01); "Tag name", "Create tag", "Tag task", "Tag", "Apply tag", the list "Tags", the navigation "Choose a tag" and the view link "By tag" (PR-06). Empty views say "No tasks to show.".
+**Contract to preserve (for later slices too):** the accessible names "Title", "Priority", "Due date (optional)", "Add task"; a list labelled "Tasks"; row text with the title, priority, status and "No due date"; the Title field cleared after a successful create; `aria-describedby` and `aria-invalid` on field errors. Later slices added: the navigation "Task views" with links "All tasks", "By priority", "Overdue" and "By tag" (PR-00c, PR-02, PR-03, PR-06); the navigation "Priorities" (PR-02); "Complete" (PR-01); "Tag name", "Create tag", "Tag task", "Tag", "Apply tag", the list "Tags" and the navigation "Choose a tag" (PR-06). Empty views say "No tasks to show.". **This is the single list of pinned names**; TECH-SPEC §14.6 points here.
 
 **Tests (delivered):**
 - [x] e2e: with `timezoneId: "Pacific/Auckland"` and `locale: "ja-JP"`, a task with a due date shows local time and the console has no hydration errors (`@TD-11`)
@@ -351,7 +351,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 
 **Shared, append-only:** `src/presentation/task/components/views.ts`: one registration (`byTagView`) plus its import.
 
-**Contract to preserve:** the PR-00c accessible names and row text, and PR-01's Complete button. The closed row control adds no row text. New accessible names ("Tag name", "Create tag", "Tag task", "Tag", "Apply tag") are pinned by TECH-SPEC §14.6, and new tests locate them with `exact: true`.
+**Contract to preserve:** the PR-00c contract above (the single list of pinned names) and PR-01's Complete button. The closed row control adds no text that existing tests match rows on: it shows only its "Tag task" button. New tests locate the new names with `exact: true`.
 
 **Tests:**
 - [x] e2e UI: create a tag and see it listed; a duplicate shows the D-12 message (`@FR-05 @FR-06`)
@@ -466,7 +466,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 - **Delivery through pull requests:** when its checks pass, each slice pushes `slice/pr-XX` and opens a GitHub PR against `main`, with no auto-merge and no reviewers requested. The orchestrator never merges slices into `main` locally. It reviews each PR's diff against its card's **Owns** list (any file outside the list is a finding, even if the tests pass). It also runs the full suite on a throwaway branch that merges the wave's PRs, before anyone merges them. The product owner merges the PRs, or asks the orchestrator to.
 - **Merge order within a wave:** any order, because ownership is disjoint. Resolve conflicts on append-only entries and their imports by keeping both sides.
 - **Between waves**, once the PRs are merged, the orchestrator runs doc-sync and `drift-check` (§4).
-- **Stop conditions:** a slice reports BLOCKED; an undecided gate whose default is "re-plan" (OQ-02 for PR-03); or a drift-check finding of type Missed or Strayed.
+- **Stop conditions:** a slice reports BLOCKED; a gate decided against a shipped default (for example OQ-02 "reject" or OQ-09 "show"), which now means reworking merged code; or a drift-check finding of type Missed or Strayed.
 
 ## Changelog
 
