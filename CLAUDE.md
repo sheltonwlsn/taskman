@@ -4,7 +4,7 @@ Create, complete and query tasks. Next.js 16.5 (App Router, `cacheComponents` on
 
 @AGENTS.md
 
-**State:** FR-01 to FR-04 are built through both entry points, and tags (FR-05 to FR-08) through the core and the HTTP API (Waves 0, 0b and 1 merged). Wave 2 is next: PR-04 (cross-feature journeys, regression tagging) and PR-06 (tags UI). If a request maps to a slice whose "Depends on" slices aren't merged, say so and stop.
+**State:** every roadmap slice is merged: FR-01 to FR-08 are built through both entry points. Many decisions run on defaults pending product-owner sign-off (ADR-023 to ADR-030, OQ-01 to OQ-09). New work needs a brief change first ("Scope and decisions" below). If a request maps to a slice whose "Depends on" slices aren't merged, say so and stop.
 
 ## Where the truth lives
 

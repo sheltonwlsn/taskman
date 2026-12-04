@@ -1,8 +1,8 @@
 # Delivery Roadmap: Task and tag operations
 
-Dec 4, 2026 · **Status: v0.2.1. Waves 0, 0b and 1 merged; Wave 2 next.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3.3](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
+Dec 4, 2026 · **Status: v0.2.2. Complete: every wave is merged.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3.4](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
 
-> Wave 0's decisions were signed off by the product owner (ADR-014 to ADR-022). Wave 0b and Wave 1 were built on defaults (ADR-023 to ADR-029, pending sign-off). The remaining TDs and OQs are still open: every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
+> Wave 0's decisions were signed off by the product owner (ADR-014 to ADR-022). Waves 0b, 1 and 2 were built on defaults (ADR-023 to ADR-030, pending sign-off). The remaining TDs and OQs are still open: every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
 >
 > **Test-tag notation on cards:** for Playwright tests, `@ID` is the `tag` option. For Vitest tests, the same IDs go in the `describe` title (CLAUDE.md), for example `describe("FR-05 / D-12: createTag", …)`.
 
@@ -26,7 +26,7 @@ flowchart LR
     F["PR-03 FR-04 Overdue"]
     T1["PR-05 FR-05–08 Tags core + API"]
   end
-  subgraph W2["Wave 2: integration + tags UI (2 parallel)"]
+  subgraph W2["Wave 2: integration + tags UI (merged)"]
     G["PR-04 Cross-feature journeys + regression tagging"]
     T2["PR-06 Tags UI"]
   end
@@ -36,7 +36,7 @@ flowchart LR
   D & T1 --> T2
 ```
 
-**Critical path:** Wave 0, Wave 0b and Wave 1 are done, with their doc-syncs. Next: Wave 2. Nothing in a wave waits on anything else in that wave.
+**Critical path:** done. Every wave and its doc-sync is merged. Nothing in a wave waits on anything else in that wave.
 
 **Why Wave 0b exists:** PR-00d changes the `buildContainer` deps type to `{ tasks, clock, tags, ids }`. If that happened inside Wave 1, the wired tests PR-01 to PR-03 write against `{ tasks, clock }` would stop compiling at merge (TECH-SPEC §14.7).
 
@@ -45,6 +45,7 @@ flowchart LR
 - Wave 0 (PRs #1, #2, #3): the FR-01 deltas, ordering rules, clock lint, Problem Details, query dispatch, view registry and `<LocalTime>`.
 - Wave 0b (PR #5): the tag foundation.
 - Wave 1 (PRs #9, #7, #6, #8): FR-02, FR-03, FR-04, and tags through the core and API. Built as stacked PRs on the docs PR (#4) and PR-00d; all merged on Dec 4, 2026.
+- Wave 2 (PRs #12, #13): the cross-feature journeys, regression tagging and the tags UI. A cleanup PR (#11) fixed the drift-check r4 code findings in parallel.
 
 ## 2. Gating decisions
 
@@ -136,7 +137,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 
 **Owns:** `src/app/page.tsx`; `src/presentation/task/components/*` (`CreateTaskForm` with `PendingTasksProvider`, `TaskList`, `TaskRow`, `ViewSelector`, `LocalTime`, `tasks-section.tsx`, `views.ts`, `views/all-view.tsx`; `tasks-panel.tsx` removed); `e2e/entry-points.spec.ts` (new).
 
-**Contract to preserve (for later slices too):** the accessible names "Title", "Priority", "Due date (optional)", "Add task"; a list labelled "Tasks"; row text with the title, priority, status and "No due date"; the Title field cleared after a successful create; `aria-describedby` and `aria-invalid` on field errors.
+**Contract to preserve (for later slices too):** the accessible names "Title", "Priority", "Due date (optional)", "Add task"; a list labelled "Tasks"; row text with the title, priority, status and "No due date"; the Title field cleared after a successful create; `aria-describedby` and `aria-invalid` on field errors. Later slices added: "Complete" (PR-01); "Tag name", "Create tag", "Tag task", "Tag", "Apply tag", the list "Tags", the navigation "Choose a tag" and the view link "By tag" (PR-06). Empty views say "No tasks to show.".
 
 **Tests (delivered):**
 - [x] e2e: with `timezoneId: "Pacific/Auckland"` and `locale: "ja-JP"`, a task with a due date shows local time and the console has no hydration errors (`@TD-11`)
@@ -303,9 +304,9 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - [x] input: missing fields and unknown fields are rejected and keyed by field (`NFR-02`)
 - [x] e2e API: `201` bare Tag, `409`, `400` (including malformed JSON); `GET /api/tags` returns `{ data }`; tagging returns `201` with the task, `404` for an unknown tag or task, `409` when repeated, `400` for a bad body, a blank title, or a body carrying `tagId`; titles with `/`, `%`, spaces, `.` and `..` can be tagged (TD-15); by-tag returns `{ data }` in relative order and `404` for an unknown tag; a query parameter on either `GET` returns `400`; `POST /api/tasks` with a `tags` field returns `400` (D-14)
 
-### Wave 2: integration and tags UI (start after Wave 1 is merged and doc-synced)
+### Wave 2: integration and tags UI (merged)
 
-#### PR-04: Cross-feature journeys and regression tagging
+#### PR-04: Cross-feature journeys and regression tagging · merged ([#12](https://github.com/sheltonwlsn/taskman/pull/12))
 
 | | |
 |---|---|
@@ -323,10 +324,10 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - Re-tagging the Wave 0, 0b and 1 e2e tests from `@new` to `@regression`, across those e2e files only (no other edits to them). PR-06's e2e file is not re-tagged here.
 
 **Tests:**
-- [ ] the three journeys above
-- [ ] the full suite is green on merged `main`
+- [x] the three journeys above
+- [x] the full suite is green on merged `main`
 
-#### PR-06: FR-05 to FR-08 Tags UI
+#### PR-06: FR-05 to FR-08 Tags UI · merged ([#13](https://github.com/sheltonwlsn/taskman/pull/13))
 
 | | |
 |---|---|
@@ -353,9 +354,9 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Contract to preserve:** the PR-00c accessible names and row text, and PR-01's Complete button. The closed row control adds no row text. New accessible names ("Tag name", "Create tag", "Tag task", "Tag", "Apply tag") are pinned by TECH-SPEC §14.6, and new tests locate them with `exact: true`.
 
 **Tests:**
-- [ ] e2e UI: create a tag and see it listed; a duplicate shows the D-12 message (`@FR-05 @FR-06`)
-- [ ] e2e UI: tag a task from its row; `view=tag` lists it (`@FR-07 @FR-08`)
-- [ ] e2e UI: an unknown `tag` shows the picker, no list and a message (`@FR-08 @TD-09`)
+- [x] e2e UI: create a tag and see it listed; a duplicate shows the D-12 message (`@FR-05 @FR-06`)
+- [x] e2e UI: tag a task from its row; `view=tag` lists it (`@FR-07 @FR-08`)
+- [x] e2e UI: an unknown `tag` shows the picker, no list and a message (`@FR-08 @TD-09`)
 
 ## 4. Doc-sync step (orchestrator, between waves)
 
@@ -452,7 +453,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 
 ## 7. Multi-agent execution
 
-- **Agents per wave:** Wave 0 had 3, Wave 0b had 1 and Wave 1 had 4 (all done). Wave 2 has 2, so 2 more `slice-builder` runs remain, plus the orchestrator.
+- **Agents per wave:** Wave 0 had 3, Wave 0b had 1, Wave 1 had 4 and Wave 2 had 2: 10 `slice-builder` runs in all, plus the orchestrator. None remain.
 - **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …. When `pnpm check` and the full e2e suite pass, push `slice/pr-XX` and open a PR against `main` with `gh pr create` (no auto-merge, no reviewers)." The agent file holds everything else. The last sentence is the explicit ask that CLAUDE.md and `slice-builder` require before pushing. `git push` is an `ask` rule in `settings.json`, and `gh pr create` isn't allowlisted, so unattended slices stop at that step until the product owner approves the prompt or allows it.
 - **Isolation:** each slice in its own git worktree and branch (`slice/pr-XX`), cut from `main` after the previous wave's doc-sync.
   - Run `pnpm install --frozen-lockfile` in each new worktree.
@@ -483,4 +484,5 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
   - §7 now delivers through GitHub PRs (product owner, Dec 4) and adds ports 3113, 3105 and 3106.
   - The orchestrator's e2e command carries `E2E_PORT=3100` (drift r2 #10).
   - Test-tag notation is explained for Vitest (drift r2 #9).
-- **v0.2.1 (Dec 4, 2026):** Wave 0b and Wave 1 merged (#5, #9, #7, #6, #8); their cards are ticked. PR-01's malformed-escape test pins the framework `500` (TECH-SPEC v0.3.1). Wave 1 slices ran as PRs stacked on the docs PR and PR-00d; the stack was retargeted to `main` as each base merged, and shared-file conflicts were resolved by keeping both entries.
+- **v0.2.1 (Dec 4, 2026):** Wave 0b and Wave 1 merged (#5, #9, #7, #6, #8); their cards are ticked. PR-01's malformed-escape test pins the framework `500` (TECH-SPEC v0.3.1).
+- **v0.2.2 (Dec 4, 2026):** Wave 2 merged (#12, #13), plus the cleanup PR #11. The PR-04 and PR-06 cards are ticked, and the PR-00c contract lists the accessible names later slices added. The roadmap is complete. Wave 1 slices ran as PRs stacked on the docs PR and PR-00d; the stack was retargeted to `main` as each base merged, and shared-file conflicts were resolved by keeping both entries.
