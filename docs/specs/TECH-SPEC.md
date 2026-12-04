@@ -1,11 +1,11 @@
 # Tech Spec: Task and tag operations (FR-01 to FR-08)
 
-Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (now ADR-014 to ADR-022). TD-03 to TD-05 and the tag decisions TD-13 to TD-17 are still open: each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.3.2.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-16 are built on their recommended defaults (ADR-023 to ADR-029, pending sign-off). TD-17 is still open; the roadmap marks which PRs it gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
 | Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.4: FR-01 to FR-08, NFR-01 to NFR-04, decisions D-01 to D-17 |
-| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-022 |
+| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-029 |
 | API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8 and §14.5) |
 | Review | [`docs/reviews/tech-spec-review-v0.1.md`](../reviews/tech-spec-review-v0.1.md): independent review of v0.1 and what was done with each finding |
 | Scope | All eight operations, through both entry points (web UI and HTTP API). Tags (FR-05 to FR-08) are specified in §14. |
@@ -20,24 +20,24 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 
 ## 1. Traceability
 
-| Requirement | Spec section | Code today (after Wave 0) | Tests (see §10) |
+| Requirement | Spec section | Code today (after Wave 1) | Tests (see §10) |
 |---|---|---|---|
 | FR-01 Create | §4 | ✅ Built, including the §4 deltas (PR-00b) | ✅ |
-| FR-02 Complete | §5 | ❌ Not built | Planned |
-| FR-03 List by priority | §6 | ❌ Not built (ordering rules exist, PR-00a) | Planned |
-| FR-04 Overdue | §7 | ❌ Not built (`isOverdue` and comparators exist, PR-00a) | Planned |
-| FR-05 Create a tag | §14 | ❌ Not built | Planned |
-| FR-06 List tags | §14 | ❌ Not built | Planned |
-| FR-07 Tag a task | §14 | ❌ Not built | Planned |
-| FR-08 List tasks by tag | §14 | ❌ Not built | Planned |
-| NFR-01 Injectable time | §3.4, §7, TD-08 | ✅ Clock wired; lint bans clock reads in the core (PR-00a) | ✅ lint test; overdue tests planned |
-| NFR-02 Validation and integrity | §4, §5, §8.4, §14 | Partial (FR-01: strict input, malformed JSON) | Partial |
-| NFR-03 Encapsulation | §3.5, §14 | Repository copies ✅; use-case level planned | Partial |
-| NFR-04 Logical rigour | §3.1, §7 | Pure rules ✅ (PR-00a); applied in FR-04 | Partial |
+| FR-02 Complete | §5 | ✅ Built (PR-01) | ✅ |
+| FR-03 List by priority | §6 | ✅ Built (PR-02) | ✅; COMPLETE-exclusion e2e in PR-04 |
+| FR-04 Overdue | §7 | ✅ Built (PR-03) | ✅; "completing removes it" e2e in PR-04 |
+| FR-05 Create a tag | §14 | ✅ Core and API (PR-00d, PR-05); UI in PR-06 | ✅ core and API |
+| FR-06 List tags | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API |
+| FR-07 Tag a task | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API |
+| FR-08 List tasks by tag | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API; D-15 journey in PR-04 |
+| NFR-01 Injectable time | §3.4, §7, TD-08 | ✅ Clock wired; lint bans clock reads in the core (PR-00a) | ✅ lint test; fixed-clock overdue tests (PR-03) |
+| NFR-02 Validation and integrity | §4, §5, §8.4, §14 | ✅ Strict input on every operation; malformed JSON is `400` | ✅ |
+| NFR-03 Encapsulation | §3.5, §14 | ✅ Repository and use-case copies | ✅ |
+| NFR-04 Logical rigour | §3.1, §7 | ✅ Applied in FR-04 (PR-03) | ✅ |
 | D-08 Error handling | §8.3 | ✅ Problem Details (PR-00b) | ✅ |
 | D-09 Request context | §5 to §7, §14 (every use case takes `ctx`) | ✅ | n/a |
-| D-12 to D-17 Tags | §14 | ❌ Not built | Planned |
-| Entry points (BRIEF) | §8, §9, §14.5, §14.6 | Create, list-all, view registry, `<LocalTime>` (PR-00c) | Partial |
+| D-12 to D-17 Tags | §14 | ✅ Core and API; UI in PR-06 | ✅; D-15 journey in PR-04 |
+| Entry points (BRIEF) | §8, §9, §14.5, §14.6 | UI: create, complete, all / by priority / overdue views. API: every task and tag operation. Tags UI in PR-06. | Partial (tags UI) |
 
 ## 2. Technical decisions requiring sign-off
 
@@ -45,9 +45,9 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 |---|---|---|---|---|
 | TD-01 | How severity order is represented | Explicit `PRIORITY_RANK` record | §3.1 | Signed off (ADR-014) |
 | TD-02 | How titles are ordered for tie-breaks | Code-unit comparison of `toTaskKey` | §3.1 | Signed off (ADR-015) |
-| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 | Open |
-| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 | Open |
-| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 | Open |
+| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 | Default, built (ADR-023) |
+| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 | Default, built (ADR-024) |
+| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 | Default, built (ADR-025) |
 | TD-06 | How queries are expressed in the API | Exact query-parameter combinations, each backed by a use case | §8.2 | Signed off (ADR-016) |
 | TD-07 | Response and error format | Bare resources, collections as `{ data }`, errors as RFC 9457 Problem Details | §8.3 | Signed off (ADR-017) |
 | TD-08 | Enforcing NFR-01 | Lint ban on reading the clock in the core | §3.4 | Signed off (ADR-018) |
@@ -55,10 +55,10 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 | TD-10 | Data for use-case tests | Wired-use-case tests in `src/composition/`, so no lint exception | §10.2 | Signed off (ADR-020) |
 | TD-11 | Displaying local dates without mismatch or flash | Inline-script pattern from the Next.js guide | §9.3 | Signed off (ADR-021) |
 | TD-12 | Checking request media types | None: parse the body as JSON whatever the `Content-Type` | §8.4 | Signed off (ADR-022) |
-| TD-13 | Where task–tag links are stored | Link records behind the `TagRepository` port, outside Task and Tag | §14.2 | Open |
-| TD-14 | How tag ids are generated | An injected `IdGenerator` port, plus a lint ban on random ids in the core | §14.3 | Open |
-| TD-15 | How a task is tagged over HTTP | `POST /api/tags/{tagId}/tasks` with `{ title }` in the body | §14.5 | Open |
-| TD-16 | How tasks are listed by tag over HTTP | `GET /api/tags/{tagId}/tasks` | §14.5 | Open |
+| TD-13 | Where task–tag links are stored | Link records behind the `TagRepository` port, outside Task and Tag | §14.2 | Default, built (ADR-026) |
+| TD-14 | How tag ids are generated | An injected `IdGenerator` port, plus a lint ban on random ids in the core | §14.3 | Default, built (ADR-027) |
+| TD-15 | How a task is tagged over HTTP | `POST /api/tags/{tagId}/tasks` with `{ title }` in the body | §14.5 | Default, built (ADR-028) |
+| TD-16 | How tasks are listed by tag over HTTP | `GET /api/tags/{tagId}/tasks` | §14.5 | Default, built (ADR-029) |
 | TD-17 | Where tags appear in the UI | A Tags section on `/`, a `view=tag` view, and a tag control on each row | §14.6 | Open |
 
 **Product questions raised by this spec** (they affect sign-off; the brief lists who decides each):
@@ -640,6 +640,7 @@ Details for option A:
 
 ## Changelog
 
+- **v0.3.2 (Dec 4, 2026):** Wave 1 doc-sync. §1 traceability shows FR-02 to FR-04 built, and FR-05 to FR-08 built through the core and API. §2 marks TD-03 to TD-05 and TD-13 to TD-16 as built on defaults (ADR-023 to ADR-029).
 - **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.
 - **v0.3 (Dec 4, 2026):** Tags, from BRIEF v0.4:
   - new §14 (FR-05 to FR-08, D-12 to D-17) with TD-13 to TD-17;
