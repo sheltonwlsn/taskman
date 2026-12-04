@@ -67,6 +67,7 @@ src/
     shared/parse-input.ts            Zod -> ValidationError at the boundary; unknown fields keyed by name
     task/task-repository.ts          TaskRepository port (insert, list, atomic update: TD-03)
     task/create-task.ts              FR-01 use case + strict input schema (D-05, D-06)
+    task/priority-input.ts           the shared D-05 priority schema and message (FR-01, FR-03)
     task/complete-task.ts            FR-02 use case (update + completeTask)
     task/list-tasks-by-priority.ts   FR-03 use case (D-04, D-05)
     task/get-overdue-tasks.ts        FR-04 use case (Clock read once; D-03, D-10, NFR-04)
@@ -83,26 +84,35 @@ src/
     container.ts                     the ONLY file that picks implementations; buildContainer({ tasks, clock, tags, ids }) for wired tests
     fr-0N-*.test.ts                  wired-use-case tests per requirement (TD-10)
     lint-rules.test.ts               proves the TD-08 and TD-14 lint rules and the composition/ framework ban
+    process-wide-store.test.ts       proves an existing store gains a missing repository and keeps its data (§14.7)
   presentation/
     shared/request-context.ts        getRequestContext(): one fixed local actor today
     shared/errors.ts                 core errors -> ActionResult / Problem Details / HTTP status
     task/task-view.ts                TaskView (JSON-safe view model)
     task/queries.ts                  reads for Server Components (all, by priority, overdue)
     task/actions.ts                  Server Actions (create, complete)
+    task/http/create.ts              POST /api/tasks handler body (readJsonBody + createTask)
     task/http/query.ts               TD-06 dispatch table for GET /api/tasks
     task/http/complete.ts            PATCH /api/tasks/{title}: path decoding + strict merge-patch body (TD-05)
     task/http/responses.ts           json, collection, problem, withProblemDetails, readJsonBody (TD-07, TD-12)
     task/components/                 TasksSection (server: resolves the view), CreateTaskForm + PendingTasksProvider,
-                                     TaskList, TaskRow (Complete button), ViewSelector, LocalTime (TD-11),
-                                     views.ts registry (TD-09), views/{all,priority,overdue}-view.tsx
+                                     TaskList (neutral "No tasks to show." empty state), TaskRow (Complete button,
+                                     tag control), ViewSelector, LocalTime (TD-11), views.ts registry (TD-09),
+                                     views/{all,priority,overdue,by-tag}-view.tsx
     tag/tag-view.ts                  TagView (JSON-safe view model)
     tag/http/tags.ts                 /api/tags handlers: strict { title } tagging body, no-query-parameter rule (TD-15, TD-16)
+    tag/queries.ts                   reads for Server Components (tags, tasks by tag)
+    tag/actions.ts                   Server Actions (createTagAction, tagTaskAction)
+    tag/components/                  TagListProvider + tags context (one shared tag list for the section and the rows), TagsSection,
+                                     CreateTagForm, TagTaskControl (the on-demand row control, TD-17)
   app/
-    page.tsx, layout.tsx             thin: compose presentation components; page passes searchParams down
+    page.tsx, layout.tsx             thin: compose presentation components; page passes searchParams down and
+                                     renders TasksSection and TagsSection inside one TagListProvider (TD-17 A)
     api/tasks/route.ts               GET (TD-06 queries) and POST; delegates to presentation/task/http
     api/tasks/[title]/route.ts       PATCH (FR-02); delegates to presentation/task/http/complete
     api/tags/route.ts, api/tags/[tagId]/tasks/route.ts   tag routes; delegate to presentation/tag/http
-e2e/                                 Playwright user-journey tests (fr-01 to fr-04, fr-05-08-tags-api, api-conventions, entry-points)
+e2e/                                 Playwright user-journey tests (fr-01 to fr-04, fr-05-08-tags-api, fr-05-08-tags-ui,
+                                     api-conventions, entry-points, journeys)
 docs/ARCHITECTURE.md                 this file
 ```
 
@@ -124,6 +134,12 @@ docs/ARCHITECTURE.md                 this file
 - `GET /api/tags/{tagId}/tasks` → any query parameter is a `400` → `container.listTasksByTag` → `200 { data }`, PENDING first (D-16), or `404` for an unknown tag.
 
 **Write** (completing a task in the UI): `TaskRow`'s Complete button flips the row optimistically → `completeTaskAction({ title })` → `container.completeTask` → `refresh()`. On an error the row reverts and shows the message.
+
+**Tags in the UI** (TD-17 A, everything on `/`):
+- `app/page.tsx` → `<Suspense>` → `TagListProvider` (reads `getTagViews()` and shares it through a client context with the Tags section and every row's tag control) → `TasksSection` and `TagsSection`. On `view=tag`, the by-tag view reads the tags once more for its own picker, which keeps it a self-contained Server Component; the store is in memory, so the extra read is cheap.
+- **Create:** `CreateTagForm` ("Tag name", "Create tag") → `createTagAction` → `container.createTag` → `refresh()`. No optimistic UI; field errors are linked with `aria-describedby`.
+- **Tag a task:** a row's "Tag task" button opens `TagTaskControl` for that row only (select "Tag", button "Apply tag"; hidden on pending rows and when no tags exist) → `tagTaskAction` → `container.tagTask` → `refresh()`. A conflict or not-found message shows on that row.
+- **View:** `/?view=tag&tag={id}` → `views/by-tag-view.tsx` renders its own picker (navigation "Choose a tag") → `getTaskViewsByTag()` → `container.listTasksByTag`. No `tag`: picker only. Unknown `tag`: picker, no list, message.
 
 ## Core mechanisms
 
@@ -192,7 +208,7 @@ Few tests, each one able to catch a real regression. No tests written just for c
 | Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order, atomic `update` (TD-03). The tag contract adds name uniqueness, links compared through `toTaskKey`, and the duplicate-id `Error` (TD-13). A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
 | Wired use case (TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer({ tasks, clock, tags, ids })` with the in-memory adapters, a fixed clock and a fixed id sequence | Vitest |
 | Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, TD-14 random-id ban, composition framework ban) | Vitest + ESLint API |
-| User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity | Playwright |
+| User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity. `journeys.spec.ts` holds the cross-feature journeys (FR-02 with FR-03, FR-04 and FR-08). | Playwright |
 
 Which criterion is tested at which level is set per requirement in [`TECH-SPEC.md` §10](specs/TECH-SPEC.md). E2E tests are tagged `@regression` (shipped behaviour) or `@new` (this PR), so CI can run them separately. Every test names its requirement IDs (see `CLAUDE.md`).
 
@@ -225,7 +241,8 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 - **Data is lost on restart.** Storage is process memory.
 - **Single instance only.** Two replicas would each have their own data. Move to a real store before scaling out.
 - **No auth, no ownership.** Anyone who can reach the server is `local-user`, and all tasks are shared.
-- **Partially built.** FR-01 to FR-04 are built through both entry points. Tags (FR-05 to FR-08) are built through the core and the HTTP API; the tags UI (PR-06) and the cross-feature journeys (PR-04) are scheduled in Wave 2.
+- **Fully built, on provisional rules.** FR-01 to FR-08 are built through both entry points (all roadmap waves merged, Dec 4, 2026). Several decisions run on defaults pending product-owner sign-off: ADR-023 to ADR-030, and OQ-01 to OQ-09 in the brief.
+- **Very large tag names:** names have no length limit (D-13), but Server Actions reject bodies over 1 MB by default, so a name over about 1 MB can be created through the API and not through the UI (TECH-SPEC R-10, accepted).
 - **A malformed percent-escape in `/api/tasks/{title}`** gets the framework's plain-text `500`, not a Problem body (TECH-SPEC §8.1, accepted by the product owner).
 - **Provisional rules** are coded in one place each, pending the brief's open questions:
   - title identity (OQ-01, in `toTaskKey`)
@@ -268,6 +285,7 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 | ADR-027 | 2026-12-04 | **TD-14:** tag ids come from an injected `IdGenerator` (`randomIdGenerator` uses `crypto.randomUUID()`). Lint bans random-id calls and imports (`crypto`, `uuid`, `nanoid`) in `domain/` and `application/`, merged into the existing boundary rule. **Default, pending sign-off.** | Deterministic tests; mirrors the `Clock` | Randomness hides in an allowed dependency |
 | ADR-028 | 2026-12-04 | **TD-15:** tagging is `POST /api/tags/{tagId}/tasks` with a strict `{ title }` body, parsed before the use case; `tagId` comes only from the path. **Default, pending sign-off.** | Every title works (no path limits); a body can't override the path | OQ-06 decided "accept" (idempotent tagging) |
 | ADR-029 | 2026-12-04 | **TD-16:** a tag's tasks are `GET /api/tags/{tagId}/tasks`; any query parameter is a `400`. **Default, pending sign-off.** | Same resource as tagging; `404` for an unknown tag is natural | Tag queries need combining with other filters |
+| ADR-030 | 2026-12-04 | **TD-17:** the tags UI lives on `/`: a Tags section, a `view=tag` view registered in the TD-09 registry (`optimisticCreate: false`), and an on-demand "Tag task" control per row. One `TagListProvider` inside the page's `<Suspense>` shares the tag list with the section and the rows (the by-tag view reads it again for its picker). Rows don't show their tags (OQ-09 default). **Default, pending sign-off.** | One page like every other operation; names render once, not per row (R-10) | OQ-09 decided "show", or tags need their own page |
 
 ## Open questions
 

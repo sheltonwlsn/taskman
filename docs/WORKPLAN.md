@@ -1,6 +1,6 @@
 # Workplan: pre-build preparation
 
-> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026. Build has started: Waves 0, 0b and 1 merged on Dec 4 (PRs #1 to #9), including tags through the core and API (brief v0.4). Next: roadmap Wave 2 (PR-04, PR-06).
+> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026. The build is complete: every roadmap wave merged on Dec 4 (PRs #1 to #13), including tags (brief v0.4). Open: sign-off on ADR-023 to ADR-030 and OQ-01 to OQ-09.
 > Each step produces a reviewed doc (and, where noted, reusable harness assets) before the next one starts.
 
 ## Steps
@@ -8,9 +8,9 @@
 | # | Step | Output | Inputs needed from product owner | Status |
 |---|---|---|---|---|
 | 1 | Product brief + requirements | `docs/product/BRIEF.md` (v0.2); Task data model applied to the scaffold | Problem, users, functional + non-functional requirements, guardrails, success measures, out-of-scope | 🟢 Now v0.4 (tags: FR-05 to FR-08, D-12 to D-17). Open: OQ-01 to OQ-09; Users, Success measures and Timeline are TBD |
-| 2 | Tech spec for upcoming features | `docs/specs/TECH-SPEC.md`, `docs/specs/openapi.yaml` | Approved brief; any technical constraints not yet captured | 🟢 Now v0.3.3, after independent review (`docs/reviews/tech-spec-review-v0.1.md`) and a review of the tags section. Wave 0's TDs are signed off (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-16 are built on defaults (ADR-023 to ADR-029, pending sign-off). TD-17 and the OQs are still open. |
+| 2 | Tech spec for upcoming features | `docs/specs/TECH-SPEC.md`, `docs/specs/openapi.yaml` | Approved brief; any technical constraints not yet captured | 🟢 Now v0.3.4 (all built), after independent review (`docs/reviews/tech-spec-review-v0.1.md`) and a review of the tags section. Wave 0's TDs are signed off (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-17 are built on defaults (ADR-023 to ADR-030, pending sign-off). The OQs are still open. |
 | 3 | Stress test `CLAUDE.md` against brief + spec | `CLAUDE.md`, `docs/reviews/claude-md-stress-test-<date>.md` | Your draft `CLAUDE.md` | 🟢 Product owner's `CLAUDE.md` merged with the draft (Dec 4), then stress-tested a final time (`claude-md-stress-test-2026-12-04.md`, final run: all 14 findings fixed). Re-run `claude-md-stress-tester` whenever `CLAUDE.md`, the brief or the spec change. |
-| 4 | PR delivery roadmap | `docs/roadmap/DELIVERY-ROADMAP.md` | Approved spec; team/agent capacity; any sequencing constraints | 🟢 Now v0.2.1: 10 slices in 4 waves; Waves 0, 0b and 1 merged, Wave 2 (PR-04, PR-06) next. File-ownership matrix and gating decisions. |
+| 4 | PR delivery roadmap | `docs/roadmap/DELIVERY-ROADMAP.md` | Approved spec; team/agent capacity; any sequencing constraints | 🟢 Now v0.2.2: 10 slices in 4 waves, all merged. File-ownership matrix and gating decisions. |
 | 5 | Drift check: docs ↔ docs ↔ repo | `docs/reviews/drift-check-<date>.md` | — | 🟢 `drift-check-2026-12-04.md` (23 findings), re-run as `-r2` (17), `-r3` (13, after Wave 0 and tags) and `-r4` (13, after Wave 1). Remaining findings are logged in each report. Re-run between delivery waves. |
 
 ## Conventions (so steps 4 and 5 are mechanical, not judgement calls)
