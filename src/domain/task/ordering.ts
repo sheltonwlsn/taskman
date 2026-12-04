@@ -1,4 +1,4 @@
-import { toTaskKey, type Priority, type Task } from "./task";
+import { toTaskKey, type Priority, type Task, type TaskStatus } from "./task";
 
 /**
  * Pure ordering rules (TECH-SPEC §3.1). Every sort and the "overdue" rule go
@@ -38,6 +38,17 @@ export function compareByTitleKey(a: Pick<Task, "title">, b: Pick<Task, "title">
   const keyA = toTaskKey(a.title);
   const keyB = toTaskKey(b.title);
   return keyA < keyB ? -1 : keyA > keyB ? 1 : 0;
+}
+
+/** Status rank, PENDING first (D-16). Explicit, like PRIORITY_RANK; never by index in TASK_STATUSES. */
+export const STATUS_RANK: Readonly<Record<TaskStatus, number>> = {
+  PENDING: 0,
+  COMPLETE: 1,
+};
+
+/** PENDING before COMPLETE (FR-08, D-16). Equal statuses tie, so later comparators decide. */
+export function compareByStatusPendingFirst(a: Pick<Task, "status">, b: Pick<Task, "status">): number {
+  return STATUS_RANK[a.status] - STATUS_RANK[b.status];
 }
 
 /** PENDING, has a due date, and the due date is strictly before `now` (FR-04, D-03). */

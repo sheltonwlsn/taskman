@@ -10,6 +10,10 @@ import nextTs from "eslint-config-next/typescript";
  */
 const layer = (name) => [`@/${name}`, `@/${name}/**`, `**/${name}/**`];
 const FRAMEWORKS = ["next", "next/**", "react", "react/**", "react-dom", "react-dom/**", "server-only"];
+/** TD-14: random-id sources the core may not import (TECH-SPEC §14.3). */
+const ID_LIBRARIES = ["crypto", "node:crypto", "uuid", "uuid/**", "nanoid", "nanoid/**"];
+const TD14_MESSAGE =
+  "TD-14: domain/ and application/ never generate random ids. Take the injected IdGenerator port and call ids.next().";
 
 const boundary = (files, forbiddenLayers, extra = [], why, extraPatterns = []) => ({
   files,
@@ -56,10 +60,15 @@ const eslintConfig = defineConfig([
     ["infrastructure", "composition", "presentation", "app"],
     FRAMEWORKS,
     "application/ may only depend on domain/ and framework-agnostic libraries. Define a port instead.",
+    // TD-14: added to this rule's own patterns. A second `no-restricted-imports`
+    // entry for these files would replace the boundary rule, not merge with it.
+    // (domain/ already bans every package.)
+    [{ group: ID_LIBRARIES, message: TD14_MESSAGE }],
   ),
   {
     // TD-08 / NFR-01: the core never reads the clock; time arrives through the
     // injected Clock port. `new Date(value)` stays allowed.
+    // TD-14: likewise, the core never generates random ids; take the IdGenerator port.
     files: ["src/domain/**", "src/application/**"],
     rules: {
       "no-restricted-syntax": [
@@ -73,6 +82,11 @@ const eslintConfig = defineConfig([
           selector,
           message: `NFR-01: ${what} reads the clock. In domain/ and application/, take the injected Clock port and call clock.now().`,
         })),
+        ...[
+          ["CallExpression[callee.object.name='crypto'][callee.property.name='randomUUID']", "crypto.randomUUID()"],
+          ["CallExpression[callee.object.name='crypto'][callee.property.name='getRandomValues']", "crypto.getRandomValues()"],
+          ["CallExpression[callee.object.name='Math'][callee.property.name='random']", "Math.random()"],
+        ].map(([selector, what]) => ({ selector, message: `${TD14_MESSAGE} (${what})` })),
       ],
     },
   },

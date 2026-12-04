@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   PRIORITY_RANK,
+  STATUS_RANK,
   compareByDueDateNullsLast,
   compareBySeverity,
+  compareByStatusPendingFirst,
   compareByTitleKey,
   isOverdue,
 } from "./ordering";
@@ -105,5 +107,32 @@ describe("D-04 / D-10 / TD-02: compareByTitleKey (pinned for provisional D-01 / 
 
   it("treats titles with the same task key as a tie", () => {
     expect(compareByTitleKey(task({ title: "Buy milk" }), task({ title: " BUY MILK " }))).toBe(0);
+  });
+});
+
+describe("FR-08 / D-16: compareByStatusPendingFirst", () => {
+  it("puts PENDING before COMPLETE", () => {
+    const tasks = [
+      task({ title: "done 1", status: "COMPLETE" }),
+      task({ title: "open 1", status: "PENDING" }),
+      task({ title: "done 2", status: "COMPLETE" }),
+      task({ title: "open 2", status: "PENDING" }),
+    ];
+
+    expect(tasks.sort(compareByStatusPendingFirst).map((t) => t.title)).toEqual([
+      "open 1",
+      "open 2",
+      "done 1",
+      "done 2",
+    ]);
+    expect(compareByStatusPendingFirst(task({ status: "PENDING" }), task({ status: "COMPLETE" }))).toBeLessThan(0);
+  });
+
+  it("treats equal statuses as a tie, so later comparators decide", () => {
+    expect(compareByStatusPendingFirst(task({ status: "COMPLETE" }), task({ status: "COMPLETE" }))).toBe(0);
+  });
+
+  it("ranks every status explicitly, PENDING first", () => {
+    expect(STATUS_RANK.PENDING).toBeLessThan(STATUS_RANK.COMPLETE);
   });
 });

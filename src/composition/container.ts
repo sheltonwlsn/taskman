@@ -1,8 +1,11 @@
-import type { Clock } from "@/application/shared/ports";
+import type { Clock, IdGenerator } from "@/application/shared/ports";
+import type { TagRepository } from "@/application/tag/tag-repository";
 import { makeCreateTask } from "@/application/task/create-task";
 import { makeListTasks } from "@/application/task/list-tasks";
 import type { TaskRepository } from "@/application/task/task-repository";
+import { InMemoryTagRepository } from "@/infrastructure/persistence/in-memory/in-memory-tag-repository";
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
+import { randomIdGenerator } from "@/infrastructure/system/random-id-generator";
 import { systemClock } from "@/infrastructure/system/system-clock";
 
 /**
@@ -11,21 +14,33 @@ import { systemClock } from "@/infrastructure/system/system-clock";
  * nothing else. A future standalone backend gets its own composition root and
  * reuses domain + application unchanged.
  *
- * Time comes only from the injected Clock (NFR-01): the app wires `systemClock`
- * in `getContainer()`, and wired-use-case tests (TD-10) call
- * `buildContainer({ tasks, clock })` with the in-memory repository and a fixed clock.
+ * Time comes only from the injected Clock (NFR-01) and ids only from the
+ * injected IdGenerator (TD-14): the app wires `systemClock` and
+ * `randomIdGenerator` in `getContainer()`, and wired-use-case tests (TD-10) call
+ * `buildContainer({ tasks, clock, tags, ids })` with the in-memory repositories,
+ * a fixed clock and a fixed id sequence.
  */
 
 interface Repositories {
   tasks: TaskRepository;
+  tags: TagRepository;
 }
 
 export interface ContainerDeps extends Repositories {
   clock: Clock;
+  ids: IdGenerator;
 }
 
-function buildRepositories(): Repositories {
-  return { tasks: new InMemoryTaskRepository() };
+/**
+ * Fills in any repository the store lacks, in place, and returns it complete.
+ * A store created before a repository existed (a `pnpm dev` session started
+ * before tags, then hot-reloaded) gains the new member and keeps its data
+ * (TECH-SPEC §14.7).
+ */
+function buildRepositories(store: Partial<Repositories>): Repositories {
+  const tasks = (store.tasks ??= new InMemoryTaskRepository());
+  const tags = (store.tags ??= new InMemoryTagRepository());
+  return { tasks, tags };
 }
 
 /** Wires use cases to the given adapters. Each use case takes the deps it needs. */
@@ -43,13 +58,14 @@ export type Container = ReturnType<typeof buildContainer>;
 // same tasks, and dev hot reloads don't wipe data. Use cases are rebuilt per
 // bundle so code edits take effect and each bundle uses its own module copies.
 // With a real database this shrinks to a shared connection pool.
-const processWide = globalThis as unknown as { __taskManagerRepos?: Repositories };
+const processWide = globalThis as unknown as { __taskManagerRepos?: Partial<Repositories> };
 
 let container: Container | undefined;
 
 export function getContainer(): Container {
   return (container ??= buildContainer({
-    ...(processWide.__taskManagerRepos ??= buildRepositories()),
+    ...buildRepositories((processWide.__taskManagerRepos ??= {})),
     clock: systemClock,
+    ids: randomIdGenerator,
   }));
 }
