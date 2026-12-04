@@ -96,7 +96,8 @@ test.describe("FR-03: list by priority", () => {
     for (const name of ["HIGH", "MEDIUM", "LOW"]) await expect(priorityLink(page, name)).toBeVisible();
     await expect(page.getByText(D05_MESSAGE)).toBeVisible();
     await expect(taskList(page)).toHaveCount(0);
-    await expect(page.getByText("No tasks yet.")).toHaveCount(0);
+    // No list means no empty-state copy either: "no list" stays distinguishable from "an empty result".
+    await expect(page.getByText("No tasks to show.")).toHaveCount(0);
 
     // A missing priority shows the selector only: no list and no message (§9.1).
     await page.goto("/?view=priority");

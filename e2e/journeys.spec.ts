@@ -40,7 +40,7 @@ const completeButton = (page: Page, title: string) =>
   taskRow(page, title).getByRole("button", { name: "Complete", exact: true });
 
 test.describe("FR-03 / FR-02: a COMPLETE task never appears in the priority view", () => {
-  test("API: completing a task removes it from GET ?status=PENDING&priority=", { tag: ["@FR-03", "@FR-02", "@new"] }, async ({ request }) => {
+  test("API: completing a task removes it from GET ?status=PENDING&priority=", { tag: ["@FR-03", "@FR-02", "@regression"] }, async ({ request }) => {
     const stays = unique("Priority stays");
     const done = unique("Priority done");
     await createTask(request, { title: stays, priority: "MEDIUM", dueDate: FUTURE });
@@ -55,7 +55,7 @@ test.describe("FR-03 / FR-02: a COMPLETE task never appears in the priority view
     expect(listed.every((task) => task.status === "PENDING")).toBe(true);
   });
 
-  test("UI: a task completed elsewhere is not listed, and completing a row removes it from the view", { tag: ["@FR-03", "@FR-02", "@TD-09", "@new"] }, async ({ page, request }) => {
+  test("UI: a task completed elsewhere is not listed, and completing a row removes it from the view", { tag: ["@FR-03", "@FR-02", "@TD-09", "@regression"] }, async ({ page, request }) => {
     const stays = unique("UI priority stays");
     const completedOverHttp = unique("UI priority done over HTTP");
     const completedInView = unique("UI priority done in view");
@@ -82,7 +82,7 @@ test.describe("FR-03 / FR-02: a COMPLETE task never appears in the priority view
 });
 
 test.describe("FR-04 / FR-02: completing an overdue task removes it from the overdue view", () => {
-  test("API: after PATCH, ?overdue=true no longer lists the task", { tag: ["@FR-04", "@FR-02", "@new"] }, async ({ request }) => {
+  test("API: after PATCH, ?overdue=true no longer lists the task", { tag: ["@FR-04", "@FR-02", "@regression"] }, async ({ request }) => {
     const stays = unique("Overdue stays");
     const done = unique("Overdue done");
     await createTask(request, { title: stays, priority: "HIGH", dueDate: PAST });
@@ -98,7 +98,7 @@ test.describe("FR-04 / FR-02: completing an overdue task removes it from the ove
     expect(await listTasks(request, "")).toContainEqual(expect.objectContaining({ title: done, status: "COMPLETE" }));
   });
 
-  test("UI: the Complete button in view=overdue removes the row, and the API agrees", { tag: ["@FR-04", "@FR-02", "@TD-09", "@new"] }, async ({ page, request }) => {
+  test("UI: the Complete button in view=overdue removes the row, and the API agrees", { tag: ["@FR-04", "@FR-02", "@TD-09", "@regression"] }, async ({ page, request }) => {
     const stays = unique("UI overdue stays");
     const done = unique("UI overdue done");
     await createTask(request, { title: stays, priority: "MEDIUM", dueDate: PAST });
@@ -122,7 +122,7 @@ test.describe("FR-04 / FR-02: completing an overdue task removes it from the ove
 });
 
 test.describe("FR-08 / D-15 / D-16: completing a tagged task keeps the link", () => {
-  test("API: after PATCH, the task is still listed by its tag, now in the COMPLETE group after the PENDING ones", { tag: ["@FR-08", "@D-15", "@D-16", "@new"] }, async ({ request }) => {
+  test("API: after PATCH, the task is still listed by its tag, now in the COMPLETE group after the PENDING ones", { tag: ["@FR-08", "@D-15", "@D-16", "@regression"] }, async ({ request }) => {
     const created = await request.post("/api/tags", { data: { name: unique("Journey") } });
     expect(created.status()).toBe(201);
     const tag: { id: string } = await created.json();
