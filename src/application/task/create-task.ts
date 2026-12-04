@@ -7,8 +7,9 @@ import type { TaskRepository } from "./task-repository";
 /**
  * Shape of the input (FR-01). Business rules (title trimming, identity) live in
  * the domain; uniqueness is enforced atomically by the repository.
+ * Strict: unknown fields are rejected, not silently dropped (NFR-02).
  */
-export const createTaskInput = z.object({
+export const createTaskInput = z.strictObject({
   title: z.string({ error: "Title is required." }),
   // D-05: exact uppercase values only.
   priority: z.enum(PRIORITIES, { error: "Priority must be one of HIGH, MEDIUM, LOW." }),

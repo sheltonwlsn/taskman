@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 const uniqueTitle = (label: string) => `${label} ${crypto.randomUUID().slice(0, 8)}`;
 
@@ -11,7 +11,13 @@ async function addTask(page: Page, { title, priority }: { title: string; priorit
 const taskRow = (page: Page, title: string) =>
   page.getByRole("list", { name: "Tasks" }).getByRole("listitem").filter({ hasText: title });
 
-test.describe("Tasks entry points", () => {
+async function listAllTasks(request: APIRequestContext): Promise<{ title: string }[]> {
+  const response = await request.get("/api/tasks");
+  expect(response.status()).toBe(200);
+  return (await response.json()).data;
+}
+
+test.describe("FR-01: create a task", () => {
   test("FR-01: a created task appears with its priority and survives a reload", { tag: ["@FR-01", "@regression"] }, async ({ page }) => {
     const title = uniqueTitle("Write the spec");
     await page.goto("/");
@@ -26,10 +32,8 @@ test.describe("Tasks entry points", () => {
     await expect(taskRow(page, title)).toContainText("No due date");
   });
 
-  test("FR-01 / NFR-02: a blank title is rejected with a message and stores nothing", { tag: ["@FR-01", "@NFR-02", "@regression"] }, async ({ page }) => {
+  test("FR-01 / NFR-02: a blank title is rejected with a message and stores nothing", { tag: ["@FR-01", "@NFR-02", "@regression"] }, async ({ page, request }) => {
     await page.goto("/");
-    const items = page.getByRole("listitem");
-    const before = await items.count();
 
     await addTask(page, { title: "   ", priority: "LOW" });
 
@@ -38,7 +42,12 @@ test.describe("Tasks entry points", () => {
     const input = page.getByLabel("Title");
     await expect(input).toHaveAccessibleDescription("Title is required.");
     await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(items).toHaveCount(before);
+
+    // Nothing was stored: after a reload, no task with a blank title exists.
+    // (Other tests share the store, so this checks for that task, not a count.)
+    await page.reload();
+    const tasks = await listAllTasks(request);
+    expect(tasks.filter((task) => task.title.trim() === "")).toEqual([]);
   });
 
   // Regression: the page and the route handler are separate bundles sharing one
@@ -49,19 +58,32 @@ test.describe("Tasks entry points", () => {
 
     const invalid = await request.post("/api/tasks", { data: { title: "  ", priority: "HIGH" } });
     expect(invalid.status()).toBe(400);
-    expect((await invalid.json()).error.code).toBe("VALIDATION_ERROR");
+    expect(invalid.headers()["content-type"]).toContain("application/problem+json");
+    expect((await invalid.json()).code).toBe("VALIDATION_ERROR");
 
+    // TD-07: a created task is returned bare, not wrapped.
     const created = await request.post("/api/tasks", {
       data: { title, priority: "MEDIUM", dueDate: "2030-01-01T09:00:00Z" },
     });
     expect(created.status()).toBe(201);
+    expect(await created.json()).toEqual({
+      title,
+      priority: "MEDIUM",
+      dueDate: "2030-01-01T09:00:00.000Z",
+      status: "PENDING",
+    });
 
     // FR-01: duplicate title (provisional identity rule D-01: case-insensitive) -> 409, original unchanged
     const duplicate = await request.post("/api/tasks", {
       data: { title: title.toUpperCase(), priority: "LOW" },
     });
     expect(duplicate.status()).toBe(409);
-    expect((await duplicate.json()).error.code).toBe("CONFLICT");
+    expect(duplicate.headers()["content-type"]).toContain("application/problem+json");
+    expect(await duplicate.json()).toMatchObject({ status: 409, code: "CONFLICT" });
+
+    // TD-07: collections are { data: [...] }.
+    const stored = (await listAllTasks(request)).filter((task) => task.title === title);
+    expect(stored).toEqual([{ title, priority: "MEDIUM", dueDate: "2030-01-01T09:00:00.000Z", status: "PENDING" }]);
 
     await page.reload();
     await expect(taskRow(page, title)).toHaveCount(1);
