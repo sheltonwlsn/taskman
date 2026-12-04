@@ -23,4 +23,4 @@
 
 **Docs:** edit only the docs listed under **Owns**. Shared-doc changes (ADR rows, directory map, `openapi.yaml`) are listed for the doc-sync step (roadmap §4).
 
-**Definition of done:** CLAUDE.md "Definition of done", plus the items above.
+**Definition of done:** CLAUDE.md "Working in this repo" (full suite, tagged tests, owned files only, report), plus the items above.

@@ -1,6 +1,6 @@
 # Workplan: pre-build preparation
 
-> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026, apart from merging the product owner's `CLAUDE.md` (step 3). Next: build day (roadmap Wave 0), after deciding the gating TDs and OQs.
+> **Scope of this phase: documentation and harness only. No feature code is written.** Phase complete on Dec 4, 2026. Next: build day (roadmap Wave 0), after deciding the gating TDs and OQs.
 > Each step produces a reviewed doc (and, where noted, reusable harness assets) before the next one starts.
 
 ## Steps
@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | 1 | Product brief + requirements | `docs/product/BRIEF.md` (v0.2); Task data model applied to the scaffold | Problem, users, functional + non-functional requirements, guardrails, success measures, out-of-scope | 🟢 Done. Open: OQ-01 to OQ-04, plus the proposed OQ-05 from the spec, deferred to build day; Users, Success measures and Timeline are TBD |
 | 2 | Tech spec for upcoming features | `docs/specs/TECH-SPEC.md`, `docs/specs/openapi.yaml` | Approved brief; any technical constraints not yet captured | 🟢 v0.2, after independent review (`docs/reviews/tech-spec-review-v0.1.md`). Sign-off on TD-01 to TD-12 and OQ-01 to OQ-05 is deferred to build day with the peer engineers; recommended options are the working defaults. |
-| 3 | Stress test `CLAUDE.md` against brief + spec | `CLAUDE.md`, `docs/reviews/claude-md-stress-test-<date>.md` | Your draft `CLAUDE.md` | 🟡 Draft `CLAUDE.md` written from the docs, stress-tested (`claude-md-stress-test-2026-12-04.md`: 21 findings, 20 fixed, 1 kept on purpose). **Your own `CLAUDE.md` is still to merge:** re-run `claude-md-stress-tester` after merging. |
+| 3 | Stress test `CLAUDE.md` against brief + spec | `CLAUDE.md`, `docs/reviews/claude-md-stress-test-<date>.md` | Your draft `CLAUDE.md` | 🟢 Product owner's `CLAUDE.md` merged with the draft (Dec 4), then stress-tested a final time (`claude-md-stress-test-2026-12-04.md`, final run: all 14 findings fixed). Re-run `claude-md-stress-tester` whenever `CLAUDE.md`, the brief or the spec change. |
 | 4 | PR delivery roadmap | `docs/roadmap/DELIVERY-ROADMAP.md` | Approved spec; team/agent capacity; any sequencing constraints | 🟢 v0.1: 7 slices in 3 waves, with a file-ownership matrix and gating decisions. Plan only. |
 | 5 | Drift check: docs ↔ docs ↔ repo | `docs/reviews/drift-check-<date>.md` | — | 🟢 `drift-check-2026-12-04.md`: 23 findings (3 Missed, 0 Overbuilt, 20 Strayed, none High); all fixed. Re-run between delivery waves. |
 

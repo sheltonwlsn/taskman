@@ -5,7 +5,7 @@ Dec 4, 2026 · **Status: Draft v0.2.1.** The §2 decisions and the brief's open 
 | | |
 |---|---|
 | Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.2: FR-01 to FR-04, NFR-01 to NFR-04, decisions D-01 to D-10 |
-| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-012 |
+| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-013 |
 | API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8) |
 | Review | [`docs/reviews/tech-spec-review-v0.1.md`](../reviews/tech-spec-review-v0.1.md): independent review of v0.1 and what was done with each finding |
 | Scope | All four operations, through both entry points (web UI and HTTP API) |

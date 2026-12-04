@@ -38,3 +38,53 @@ Before acting, the author checked the findings that would change behaviour:
 | 21 | Nit | Spec §13 exclusions missing | **Fixed** |
 
 **Size:** about 82 lines before, 99 after; the cuts and additions roughly match the tester's estimate. **Re-run** this agent after merging the product owner's CLAUDE.md.
+
+---
+
+## Final run: merged CLAUDE.md (product owner's version + draft)
+
+Dec 4, 2026 · Same agent (`claude-md-stress-tester`, now registered) · **Verdict: EFFECTIVE WITH GAPS → all findings fixed**
+
+**Merge decisions** (made before this run):
+- The product owner's structure is the backbone (Architecture, Behaviour to preserve, Working in this repo). The draft's specific rules were kept where the first run showed they matter.
+- Two conflicts were resolved:
+  - **"A single task service can own the operations"** became one use case per file, because parallel slices need disjoint files. Recorded as **ADR-013**; the owner's "only add an abstraction when it clarifies a boundary or serves a real caller" principle is kept.
+  - **"Run the full suite"** (the owner's rule) replaces the draft's "full e2e only if shared code changed". Per-slice ports make it affordable.
+
+**Owner-intent check:** every rule from the owner's version is preserved; "keep changes focused" had been narrowed too far (finding 1).
+
+**Scenarios:** 24 run; 15 PASS, 8 GAP, 1 WRONG. The WRONG was the orchestrator being told it couldn't merge or do doc-sync.
+
+| # | Sev. | Finding (short) | Disposition |
+|---|---|---|---|
+| 1 | Major | Rules written only for slice agents; they block the orchestrator and over-apply to interactive sessions | **Fixed:** "Your role" rule (slice agent / orchestrator / interactive), port 3100 for sessions without a slice |
+| 2 | Major | "The single line" append-only wording blocks Wave 1 (four append-only files each) | **Fixed:** one appended entry per listed file; never edit existing lines |
+| 3 | Major | slice-builder's iteration command lacked `E2E_PORT` (regression of first-run WRONG #17) | **Fixed** in slice-builder; CLAUDE.md now says every Playwright command needs the port |
+| 4 | Minor | No rule for a human choosing a non-recommended TD option, or for gates passed in the task brief | **Fixed:** "TDs" rule |
+| 5 | Minor | "The product owner edits the brief, not you" refuses explicit owner requests | **Fixed:** edit only when the owner explicitly asks; add a D-## row, changelog entry and gate update |
+| 6 | Minor | "Validate at the public boundary" ambiguous | **Fixed:** the use case is the boundary; http/ parses only HTTP shapes |
+| 7 | Minor | No definition of done beyond tests and the report | **Fixed:** "Done" bullet (commit on branch, no push or PR unless asked, PR body in report); slice-builder aligned |
+| 8 | Minor | Out-of-scope paraphrase incomplete and misattributed | **Fixed** |
+| 9 | Minor | slice-builder put `@new` on all tests | **Fixed:** `@new` on e2e only |
+| 10 | Minor | `node_modules` missing in any checkout, not just worktrees; allowlist | **Fixed** (wording). **Allowlist is left to the product owner** (permission settings). |
+| 11 | Minor | Conflict rule unclear on whether to apply precedence | **Fixed:** report which side precedence favours, don't apply it |
+| 12 | Nit | AGENTS.md regeneration by Next.js | **Fixed:** leave it out of the commit and mention it |
+| 13 | Nit | Dropped "wiring memo is fine" clause (regression) | **Fixed** |
+| 14 | Nit | "Templates" line is bloat | **Fixed:** cut |
+
+**Also fixed (stale text the tester found):**
+- ARCHITECTURE "Mutations call `refresh()`" is now limited to Server Actions;
+- the spec header now cites ADR-013;
+- the WORKPLAN step 3 status is updated;
+- the PR template has a "Checks run" section.
+
+**Open items, resolved with the product owner (same day):**
+1. **Allowlist.** The product owner asked for autonomous environment setup, with package changes needing approval. `.claude/settings.json` now:
+   - allows `pnpm install --frozen-lockfile`, `pnpm exec playwright install chromium`, and the git commands a slice needs (status, diff, log, `switch -c slice/*`, `worktree add`, add, commit);
+   - has `ask` rules for package changes (`pnpm add/i/remove/update/dlx`, `npx`, `npm install`, `yarn add`) and `git push`. Ask beats allow, and ask rules still prompt in auto mode.
+   - Remaining gap: `pnpm install <name>` can't get an ask rule without also catching `pnpm install --frozen-lockfile`. It isn't allowlisted, so it still needs approval or the auto-mode classifier.
+2. **`E2E_PORT` prefix.** `Bash(pnpm test:e2e)` does **not** match `E2E_PORT=3101 pnpm test:e2e`. Per the permissions docs, allow rules only strip a known-safe set of env vars. Each roadmap §7 port now has its own allow rules. A wildcard (`E2E_PORT=* pnpm test:e2e`) was rejected: `*` matches any text, so it would allow any command that ends in `pnpm test:e2e`.
+3. **Port clashes** (verified with two worktrees):
+   - Two suites on 3110 and 3111 passed at the same time.
+   - A run on a port held by another checkout's server **passed silently against that checkout's code**.
+   - `reuseExistingServer` is now `false`, so that case fails with "already used". CLAUDE.md, slice-builder and roadmap §7 are updated to match.

@@ -1,10 +1,8 @@
-# CLAUDE.md
+# Task Manager
 
-Task manager: create, complete and query tasks. Next.js 16.5 (App Router, `cacheComponents` on), TypeScript, Tailwind, pnpm, in-memory storage. Internal demo; single user; no auth.
+Create, complete and query tasks. Next.js 16.5 (App Router, `cacheComponents` on), TypeScript, Tailwind, pnpm, in-memory storage. Internal demo; single user; no auth.
 
 @AGENTS.md
-
-<!-- Draft written from the docs and revised after an independent stress test (docs/reviews/claude-md-stress-test-2026-12-04.md). Merge with the product owner's CLAUDE.md, then re-run the claude-md-stress-tester agent. -->
 
 **State:** FR-01 (create) is built. FR-02 to FR-04 are specified but **not built**. Build in roadmap order: Wave 0 (PR-00a/b/c) merges before any FR slice. If a request maps to a slice whose "Depends on" slices aren't merged, say so and stop.
 
@@ -15,85 +13,87 @@ Task manager: create, complete and query tasks. Next.js 16.5 (App Router, `cache
 | What must it do? Is X in scope? | `docs/product/BRIEF.md`: FR-##, NFR-##, decisions D-##, open questions OQ-## |
 | How is it built? Which option? | `docs/specs/TECH-SPEC.md`: TD-##, test matrix (§10), change surface (§11) |
 | HTTP contract | `docs/specs/openapi.yaml` |
-| Layers, ADRs, playbooks | `docs/ARCHITECTURE.md` |
-| Which slice, what order, which files you own | `docs/roadmap/DELIVERY-ROADMAP.md` (slice cards, §5 ownership matrix) |
+| As-built architecture, ADRs, playbooks | `docs/ARCHITECTURE.md` |
+| Which slice, what order, which files you own | `docs/roadmap/DELIVERY-ROADMAP.md` (slice cards, §5 ownership matrix, §7 ports) |
 
-Docs describe the **target**. Code that lags behind a slice that hasn't merged yet is expected, not a conflict. **Stop and report** only when two docs disagree on what to build: the brief wins on scope, the spec on design. Never fix such a conflict yourself.
+The spec and roadmap describe the **target**. Code that lags behind a slice that hasn't merged yet is expected, not a conflict. **Stop and report** only when two docs disagree on what to build. Say which side the precedence favours (brief on scope, spec on design, roadmap on files and order), but don't apply it yourself.
 
 ## Commands
 
 ```bash
-pnpm check                         # lint (incl. architecture boundaries) + typecheck + unit tests
-E2E_PORT=<port> pnpm test:e2e      # Playwright on a prod build; your slice's port: roadmap §7
-pnpm exec vitest run <path>        # one unit test file
+pnpm check                              # lint (incl. architecture boundaries) + typecheck + unit tests
+E2E_PORT=<port> pnpm test:e2e           # Playwright on a prod build; your slice's port: roadmap §7
+pnpm exec vitest run <path>             # one unit test file while iterating
 E2E_PORT=<port> pnpm exec playwright test <file>
 ```
 
-- **New worktree:** run `pnpm install --frozen-lockfile` first. `node_modules`, and with it the Next.js docs that AGENTS.md cites, aren't shared between worktrees. First e2e run on a machine: `pnpm exec playwright install chromium`.
-- **e2e reuses any server already on its port** (outside CI). Always use your slice's `E2E_PORT` from roadmap §7, and never run e2e against a server you didn't start.
+- **No `node_modules`** (any checkout, including every new worktree): run `pnpm install --frozen-lockfile` first. The Next.js docs that AGENTS.md requires live there. First e2e run on a machine: `pnpm exec playwright install chromium`.
+- **e2e starts its own server on `E2E_PORT`** and fails with "already used" if the port is busy. Every Playwright command, including single files, needs your `E2E_PORT`, written as `E2E_PORT=<port> pnpm …` (the form the permission allowlist matches). On "already used", another session holds the port: stop and report; never kill its server.
 
-## Hard rules
+## Architecture
 
-1. **Layers point inward:** `app → presentation → composition → infrastructure → application → domain`.
-   - `domain/` imports only `domain/`: no other layer, no npm package.
-   - Only `composition/` chooses implementations: `container.ts` for the app, and `buildContainer({ tasks, clock })` in `composition/*.test.ts` for wired tests.
-   - Presentation never imports `infrastructure/`.
-   - A lint failure on an import means the design is wrong. Add a port; never loosen the rule.
-2. **Business rules live in `domain/`**; input shape lives in `application/`. HTTP-only parsing (PATCH body, TD-06 query combinations, path decoding) lives in `presentation/task/http/`, and `app/api/**/route.ts` only delegates. The UI never filters, sorts or decides "overdue"; it renders what a use case returns.
-3. **Time (NFR-01):**
-   - In `domain/` and `application/`, never call `Date.now()`, `Date()`, `new Date()` with no arguments, or `performance.now()`. Take the `Clock` port.
-   - Never add a test-only clock, time override or seeding route to production code.
-   - Exact time boundaries are unit-tested with a fixed `Clock`.
-4. **Task identity:** every title comparison goes through `toTaskKey()` (D-01). Never compare raw titles and never add a surrogate id (ADR-011).
-5. **The Task has exactly four attributes** (title, priority, dueDate, status). A new field needs a brief change, and the product owner makes it, not you.
-6. **Errors and bundles (ADR-008):**
-   - The core throws `ValidationError`, `NotFoundError` or `ConflictError`. Detect them with the `is*` guards, **never `instanceof`**; Next.js bundles can hold duplicate classes. Map them only in `presentation/shared/errors.ts`.
-   - For the same reason, keep no data in module scope. Process-wide data lives only in `globalThis.__taskManagerRepos` (`container.ts`). The per-bundle use-case wiring memo there is fine.
-7. **Queries return copies** (NFR-03). Repositories return copies; use cases return new arrays.
-8. **Ordering only through `domain/task/ordering.ts`** (`compareBySeverity`/`PRIORITY_RANK`, `compareByDueDateNullsLast`, `compareByTitleKey`).
-   - Severity is HIGH > MEDIUM > LOW: never alphabetical, and never the index in `PRIORITIES` (TD-01; ignore the stale "Sort by index" comment in `task.ts` until PR-00a fixes it).
-   - Titles compare by code unit on `toTaskKey`, never with `localeCompare` (TD-02).
-9. **Request-time data (Cache Components):**
-   - Store reads, `searchParams` and other request data run inside `<Suspense>`. Pass the `searchParams` promise down from `app/page.tsx` and await it in the suspended child.
-   - Call `await connection()` before store reads, including in GET route handlers, or the data is frozen at build time.
-10. **After a write:** Server Actions call `refresh()`. Route handlers never do, because it throws there; they just return the response.
-11. **Server Actions are for our UI only.** External callers use `app/api/*`, following `openapi.yaml`.
+Follow Clean Architecture's dependency rule: `app → presentation → composition → infrastructure → application → domain`. ESLint enforces the boundaries. A lint failure on an import means the design is wrong: add a port, never loosen the rule.
+
+- `src/domain/` owns the Task model (exactly four attributes: title, priority, dueDate, status), the allowed priorities and statuses, invariants, and the pure ordering rules in `ordering.ts`. It imports only `domain/`: no other layer, no npm package.
+- `src/application/` owns task operations and query behaviour: one factory use case per operation (`make<Verb><Noun>`, ADR-013). It also owns the interfaces it needs (the `TaskRepository` and `Clock` ports) and input-shape parsing (`parseInput`). Time arrives only through the injected `Clock`.
+- `src/infrastructure/` implements those interfaces: the in-memory repository and its Map, and the system clock. Map access and the storage representation stay private to the adapter.
+- `src/composition/` is the entry point that wires the repository and clock to the use cases: `container.ts` for the app, `buildContainer({ tasks, clock })` for wired tests. No other code chooses implementations.
+- `src/presentation/` and `src/app/` are thin adapters (Server Actions, route handlers, components). HTTP-only parsing (PATCH body, TD-06 query combinations, path decoding) lives in `presentation/task/http/`; `app/api/**/route.ts` only delegates. Presentation never imports `infrastructure/`. The UI never filters, sorts or decides "overdue"; it renders what a use case returns.
+
+Introduce a new abstraction only when it clarifies a boundary or serves a real caller. A single `TaskService` isn't used, because parallel slices need one file per operation (ADR-013).
+
+## Behaviour to preserve
+
+- **Identity:** titles are unique and *are* the identity. Every title comparison goes through `toTaskKey()` (D-01). Never compare raw titles; never add a surrogate id (ADR-011). A duplicate create must leave the original task intact.
+- **Validation:** the public boundary is the use case. Each use case parses its own `unknown` input with `parseInput` and a strict schema (unknown fields rejected), so the UI and the API get identical checks. `presentation/task/http/` parses only HTTP shapes on top. Handle missing or blank titles explicitly. Priorities are exact uppercase (D-05); due dates are ISO 8601 with an offset (D-06).
+- **No leaks (NFR-03):** protect stored state from mutation through inputs **and** returned values. Copy incoming `Date`s; repositories return copies; use cases return new arrays. Pay particular attention to mutable dates.
+- **Time (NFR-01):**
+  - Overdue queries use the injected clock, read once per call. A task due exactly at the current time is not overdue (D-03).
+  - Never call `Date.now()`, `Date()`, `new Date()` with no arguments, or `performance.now()` in `domain/` or `application/`.
+  - Never add a test-only clock, time override or seeding route to production code.
+- **Ordering (NFR-04):** only through `domain/task/ordering.ts`. Overdue sorts by explicit priority rank (`PRIORITY_RANK`, HIGH to LOW; never alphabetical, never the index in `PRIORITIES`), then due date, then title tie-break (D-10). Titles compare by code unit on `toTaskKey`, never with `localeCompare` (TD-02). The "Sort by index" comment in `task.ts` is stale until PR-00a.
+- **Errors:** the core throws `ValidationError`, `NotFoundError` or `ConflictError`. Detect them with the `is*` guards, **never `instanceof`** (Next.js bundles can hold duplicate classes, ADR-008). Map them only in `presentation/shared/errors.ts`. For the same reason, keep no data in module scope (the per-bundle `container` memo is fine); process data lives only in `globalThis.__taskManagerRepos`.
+
+## Next.js specifics
+
+- **Request-time data (Cache Components):** store reads, `searchParams` and other request data run inside `<Suspense>`. Pass the `searchParams` promise down from `app/page.tsx` and await it in the suspended child. Call `await connection()` before store reads, including in GET route handlers, or the data is frozen at build time.
+- **After a write:** Server Actions call `refresh()`. Route handlers never do, because it throws there.
+- **Server Actions are for our UI only.** External callers use `app/api/*`, following `openapi.yaml`.
 
 ## Scope and decisions
 
-- Build only what a requirement (FR/NFR/D) or a technical decision (TD) cites.
-- The brief's **Out of scope** list is binding: no edit, rename, delete, reopen, auth or persistence technology.
-- The spec's own exclusions (§13) are binding too: no pagination, no `GET` for one task, no generic filtering, no media-type checks.
-- **TDs not yet signed off:** use the spec's recommended option and say so in the PR.
-- **Open questions (OQ-##):** keep the provisional behaviour in the brief, or the roadmap §2 default (for example OQ-05).
-- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" means PR-03 has to be re-planned), and ask.
-- **Dependencies:** no new or upgraded dependency inside a slice. That includes Next.js upgrade reminders from `next dev` or `next build`: decline them and report the reminder. Dependency changes get their own PR with an ADR row.
+- Build only what a requirement (FR/NFR/D) or technical decision (TD) cites. Binding exclusions:
+  - the brief's **Out of scope** list: no edit, rename, delete or reopen; no new status or priority value; no auth, ownership or persistence technology. The Task model fixes four attributes, so no new attribute (ADR-011);
+  - spec §13: no pagination, no `GET` for one task, no generic filtering, no media-type checks.
+- **TDs:** a decision in your task brief or from the product owner wins. Otherwise use the spec's recommended option and say so. If a request implies a different option, name the TD and the cons the spec lists for it, and ask.
+- **Open questions (OQ-##):** keep the provisional behaviour in the brief, or the roadmap §2 default.
+- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" means PR-03 has to be re-planned), and ask. Only the product owner decides. Edit the brief only when they explicitly ask in this session: add a D-## row and a changelog entry, and update the roadmap §2 gate.
+- **Dependencies:** none added or upgraded inside a slice. That includes Next.js upgrade reminders from `next dev` or `next build`: decline them and report the reminder. Dependency changes get their own PR with an ADR row.
 
-## How slices are built
+## Working in this repo
 
-- **One PR = one roadmap slice**, on branch `slice/pr-XX` cut from `main`. Never merge or push to `main`; the orchestrator merges between waves.
-- **Ownership:** your slice card's **Owns** list and the roadmap §5 matrix are the only ownership source. You may also add the single line named under "Shared, append-only". Any other file, including `package.json`, the lockfile, `AGENTS.md`, a new shared helper, `ARCHITECTURE.md` or `openapi.yaml`: stop and report.
-- **Tests:** a few, high-signal tests, at the level the spec matrix (§10.3) names:
-  - domain unit tests;
-  - input-boundary tests in `src/application/**/*.test.ts` (parsing only; never import `infrastructure/`);
-  - wired-use-case tests in `src/composition/*.test.ts` (in-memory repository plus a fixed clock);
+- **Before editing**, state the expected behaviour and which layer owns it, citing the requirement or decision IDs.
+  - Surface ambiguities so we can agree on the behaviour.
+  - In an unattended slice, the slice card is the agreed behaviour. If it's ambiguous, stop and report instead of guessing.
+- **Your role decides how the rules below apply.**
+  - *Slice agent* (given a PR-XX): the ownership, branch and stop rules apply literally.
+  - *Orchestrator* (on `main`, between waves): merge, run the full suite, do doc-sync and edit shared docs per roadmap §4 and §7, and nothing else.
+  - *Interactive session with the product owner*: treat these rules as defaults, and ask before touching files outside the current slice. Sessions without a slice use `E2E_PORT=3100`, one session per port.
+- **Keep changes focused.** One PR = one roadmap slice, on branch `slice/pr-XX` from `main`. Slice agents never merge or push to `main`; the orchestrator merges between waves.
+- **Ownership:** your slice card's **Owns** list and the roadmap §5 matrix are the only ownership source, plus one appended entry in each file listed under "Shared, append-only" (add only; never edit existing lines). Any other file (`package.json`, the lockfile, `AGENTS.md`, a new shared helper, `ARCHITECTURE.md`, `openapi.yaml`): stop and report. List shared-doc changes for the doc-sync step (roadmap §4). If Next.js regenerates `AGENTS.md`, leave it out of your commit and mention it in the report.
+- **Verify behaviour through the public application API.** Wired-use-case tests in `src/composition/*.test.ts` drive the use cases with the in-memory repository and a fixed clock. Use the other levels only where the spec matrix (§10.3) names them:
+  - domain unit tests for pure rules and boundaries;
+  - input-boundary tests in `src/application/**/*.test.ts` (parsing only);
   - the repository contract for storage behaviour;
   - e2e for journeys and API behaviour.
-- **Tags:**
+- **For behaviour changes**, add or update a focused, tagged test, then run the full suite: `pnpm check` **and** `E2E_PORT=<port> pnpm test:e2e`.
   - Vitest: the `describe` title starts with the IDs, double-quoted, e.g. `describe("FR-04 / D-03: isOverdue", …)`.
-  - Playwright: `test("…", { tag: ["@FR-04", "@D-03", "@new"] }, …)`.
-  - `@new` and `@regression` are e2e-only.
-- **e2e data:** the store persists within a run, and across runs on a reused server.
-  - Give every title a random suffix. Copy the `uniqueTitle()` pattern into your spec file; don't create a shared helper.
-  - Assert relative order only.
-  - Fixed dates: `2000-01-01T00:00:00Z` is always overdue and `2100-01-01T00:00:00Z` never is. Both are valid while OQ-02 allows past due dates.
+  - Playwright: `test("…", { tag: ["@FR-04", "@new"] }, …)`. `@new` and `@regression` are e2e-only.
+  - All tests in an e2e run share one server and its data. Give each title a random suffix (copy the `uniqueTitle()` pattern; don't add a shared helper). Assert relative order only. Fixed dates: `2000-01-01T00:00:00Z` is always overdue and `2100-01-01T00:00:00Z` never is, valid while OQ-02 allows past dates.
+- **Done** means:
+  - tagged tests;
+  - `pnpm check` and the full e2e suite green (never skip, weaken or `.only` a test);
+  - work committed on your branch.
 
-## Definition of done (every slice)
-
-- [ ] `pnpm check` and your slice's e2e files pass. Run the full `pnpm test:e2e` too if you touched shared UI or API code; the orchestrator runs the full suite on merged `main`.
-- [ ] Every acceptance criterion in the slice card has a tagged test at the matrix's level.
-- [ ] No business rule outside `domain/` or `application/`; no edits outside your owned files and declared append-only lines.
-- [ ] Shared-doc changes (ADR rows, directory map, `openapi.yaml`) are listed for the doc-sync step (roadmap §4), not made.
-- [ ] The PR description follows `.github/pull_request_template.md`: IDs and TDs covered, defaults assumed, OQs touched.
-
-Templates: `docs/templates/`.
+  Don't push or open the PR unless asked. Put the PR body, following `.github/pull_request_template.md`, in your report.
+- **Report** what changed (files, requirement IDs), what you verified (commands and results), defaults assumed for open TDs/OQs, and any trade-off worth discussing.

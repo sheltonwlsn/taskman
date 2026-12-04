@@ -329,7 +329,8 @@ O = owns, A = append-only line, blank = must not touch.
 - **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …". The agent file holds everything else.
 - **Isolation:** each slice in its own git worktree and branch (`slice/pr-XX`), cut from `main` after the previous wave's doc-sync.
   - Run `pnpm install --frozen-lockfile` in each new worktree.
-  - Each slice runs e2e on its own port via `E2E_PORT`. Outside CI, Playwright reuses any server already on its port, so ports must never be shared:
+  - Each slice runs e2e on its own port via `E2E_PORT`. Every run builds and starts its own server and never reuses one already on the port: a run on a busy port fails with "already used" instead of testing another checkout's code.
+  - Each port below has matching allow rules in `.claude/settings.json` (`E2E_PORT=<port> pnpm test:e2e` and `… pnpm exec playwright test`), so slice agents run e2e without a prompt. Add both rules when you add a port.
 
     | Slice | PR-00a | PR-00b | PR-00c | PR-01 | PR-02 | PR-03 | PR-04 | Orchestrator on `main` |
     |---|---|---|---|---|---|---|---|---|
@@ -348,3 +349,4 @@ O = owns, A = append-only line, blank = must not touch.
   - FR-03 and FR-04 fixtures build COMPLETE tasks directly;
   - `lifecycle.ts` is created by FR-02, not stubbed;
   - shared docs move to a doc-sync step.
+- **v0.1.1 (Dec 4, 2026):** §7: e2e never reuses a server on its port (a busy port fails the run); each port has matching allow rules in `.claude/settings.json`.

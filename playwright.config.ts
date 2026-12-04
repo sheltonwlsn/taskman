@@ -5,8 +5,9 @@ import { defineConfig, devices } from "@playwright/test";
  * caching behaviour users get. Storage is in-memory and shared by all tests in a
  * run: tests must create their own data (unique titles) and never assume an empty list.
  *
- * Parallel worktrees: set E2E_PORT to the slice's port (docs/roadmap/DELIVERY-ROADMAP.md §7). Outside CI an existing
- * server on the port is reused, so never share a port between worktrees.
+ * Parallel worktrees: set E2E_PORT to the slice's port (docs/roadmap/DELIVERY-ROADMAP.md §7). Each run builds and
+ * starts its own server. A server already on the port is never reused: the run fails with "already used" instead of
+ * silently testing another checkout's code.
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 export default defineConfig({
@@ -23,7 +24,7 @@ export default defineConfig({
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 });

@@ -13,11 +13,17 @@ PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`: <title>
 - TDs signed off for this PR (ADR rows listed under doc-sync): …
 - Defaults assumed for undecided TDs/OQs: …
 - Open questions touched or forced: …
+- Trade-offs worth discussing: …
 
-## Checklist (CLAUDE.md "Definition of done")
+## Checks run
+
+- `pnpm check`: …
+- `E2E_PORT=… pnpm test:e2e`: …
+
+## Checklist (CLAUDE.md "Working in this repo")
 
 - [ ] `pnpm check` passes
-- [ ] The slice's e2e files pass on its `E2E_PORT` (roadmap §7), plus the full suite if shared UI or API code changed
+- [ ] Full e2e suite passes on the slice's `E2E_PORT` (roadmap §7)
 - [ ] Only files owned by this slice changed (plus declared append-only lines)
 - [ ] No business rules outside `domain/` / `application/`
 - [ ] Owned docs updated; shared-doc changes (ARCHITECTURE ADRs and directory map, `openapi.yaml`) listed below for the doc-sync step

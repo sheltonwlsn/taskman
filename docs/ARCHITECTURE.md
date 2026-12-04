@@ -142,7 +142,7 @@ The UI and API receive `TaskView` (plain JSON, ISO date strings), never domain e
 ## Next.js specifics (v16.5, App Router)
 
 - **`cacheComponents` is on.** Any read from the store must call `await connection()` and render inside `<Suspense>`. Otherwise the in-memory read finishes at `next build` time and gets frozen into static HTML. `/` builds as a *partial prerender*: a static shell with the task list streamed per request.
-- **Mutations call `refresh()`** after writing so the router re-renders with fresh data. When a real cache is introduced (`"use cache"` + `cacheTag`), switch to `updateTag()`.
+- **Server Actions call `refresh()`** after writing so the router re-renders with fresh data. Route handlers must not, because `refresh()` throws outside Server Actions. When a real cache is introduced (`"use cache"` + `cacheTag`), switch to `updateTag()`.
 - **Bundles are separate.** Pages, route handlers and Server Actions are bundled independently, so module-level singletons and classes can exist **more than once per process**. As a result:
   - Only the store's *data* is process-wide (`globalThis.__taskManagerRepos` in `composition/container.ts`). Use cases are rebuilt per bundle.
   - Error detection uses a `Symbol.for()` brand, not `instanceof`.
@@ -214,6 +214,7 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 | ADR-010 | 2026-12-03 | pnpm; run locally for now; Docker is the preferred deploy target later | No deploy needed yet; avoid Vercel-only features so Docker stays easy | First shared environment is needed |
 | ADR-011 | 2026-12-03 | Title is the identity. All comparisons go through one pure domain function, `toTaskKey()`. The repository enforces uniqueness atomically in `insert` and raises `ConflictError` (409). No surrogate id, no stored key. | Matches the brief exactly (4 attributes). One place to change when OQ-01 is decided. Atomic insert avoids check-then-write races under a real DB. | OQ-01 decided, or renaming enters scope (a rename would need a surrogate id) |
 | ADR-012 | 2026-12-03 | Due dates are absolute instants: ISO 8601 with an explicit offset at the boundary (D-06), `Date` in the core, ISO UTC strings in view models. The UI converts the browser's local time to an instant before sending. | Avoids "midnight in which timezone?" bugs in overdue logic | Date-only due dates become a requirement |
+| ADR-013 | 2026-12-04 | Application operations are **one factory use case per file** (`make<Verb><Noun>`), not a single `TaskService`. New abstractions are added only when they clarify a boundary or serve a real caller. | The product owner's CLAUDE.md allows a single service. But FR-02, FR-03 and FR-04 are built as parallel slices (roadmap), and one service file would be a file all three edit at once, so separate files keep them independent. Each use case also gets exactly the ports it needs. | If operations start sharing a lot of private logic (move it into domain functions first), or parallel delivery stops |
 
 ## Open questions
 
