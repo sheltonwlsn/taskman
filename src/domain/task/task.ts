@@ -5,7 +5,11 @@ import { ValidationError } from "../shared/errors";
  * the title is the identity. Do not add fields without a requirement.
  */
 
-/** Ordered by severity: HIGH, then MEDIUM, then LOW. Sort by index, never alphabetically (NFR-04). */
+/**
+ * The allowed priorities. Declaration order is for display only: sort by
+ * severity with PRIORITY_RANK / compareBySeverity in ordering.ts (TD-01,
+ * NFR-04), never by index here and never alphabetically.
+ */
 export const PRIORITIES = ["HIGH", "MEDIUM", "LOW"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
