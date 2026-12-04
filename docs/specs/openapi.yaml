@@ -79,13 +79,14 @@ paths:
         required: true
         description: |
           The task title, percent-encoded (encodeURIComponent). Matched by task
-          identity (D-01: case-insensitive after trimming). A malformed
-          percent-escape returns 400.
+          identity (D-01: case-insensitive after trimming).
 
           Known limits (TECH-SPEC §8.1): titles that are exactly "." or ".." are
           resolved away by URL normalisation and cannot be addressed; very long
           titles may exceed server header limits (431). An unencoded "/" matches
-          no route and returns the framework's HTML 404, not a Problem body.
+          no route and returns the framework's HTML 404, not a Problem body. A malformed
+          percent-escape (e.g. %E0%A4%A) is rejected by the framework before the API runs,
+          with a plain-text 500, not a Problem body.
         schema: { type: string, minLength: 1 }
     patch:
       operationId: completeTask
@@ -297,7 +298,7 @@ components:
             items: { type: string }
   responses:
     BadRequest:
-      description: Invalid input, malformed JSON, unknown fields, malformed path encoding, or unsupported query combination.
+      description: Invalid input, malformed JSON, unknown fields, or unsupported query combination.
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

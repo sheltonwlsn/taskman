@@ -2,11 +2,14 @@ import type { Clock, IdGenerator } from "@/application/shared/ports";
 import type { TagRepository } from "@/application/tag/tag-repository";
 import { makeCreateTask } from "@/application/task/create-task";
 import { makeListTasks } from "@/application/task/list-tasks";
+import { makeListTasksByPriority } from "@/application/task/list-tasks-by-priority";
+import { makeCompleteTask } from "@/application/task/complete-task";
 import type { TaskRepository } from "@/application/task/task-repository";
 import { InMemoryTagRepository } from "@/infrastructure/persistence/in-memory/in-memory-tag-repository";
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
 import { randomIdGenerator } from "@/infrastructure/system/random-id-generator";
 import { systemClock } from "@/infrastructure/system/system-clock";
+import { makeGetOverdueTasks } from "@/application/task/get-overdue-tasks";
 import { makeCreateTag } from "@/application/tag/create-tag";
 import { makeListTags } from "@/application/tag/list-tags";
 import { makeTagTask } from "@/application/tag/tag-task";
@@ -52,6 +55,9 @@ export function buildContainer(deps: ContainerDeps) {
   return {
     createTask: makeCreateTask(deps),
     listTasks: makeListTasks(deps),
+    listTasksByPriority: makeListTasksByPriority(deps),
+    completeTask: makeCompleteTask(deps),
+    getOverdueTasks: makeGetOverdueTasks(deps),
     createTag: makeCreateTag(deps),
     listTags: makeListTags(deps),
     tagTask: makeTagTask(deps),
