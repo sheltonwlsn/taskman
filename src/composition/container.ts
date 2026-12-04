@@ -2,6 +2,8 @@ import type { Clock, IdGenerator } from "@/application/shared/ports";
 import type { TagRepository } from "@/application/tag/tag-repository";
 import { makeCreateTask } from "@/application/task/create-task";
 import { makeListTasks } from "@/application/task/list-tasks";
+import { makeListTasksByPriority } from "@/application/task/list-tasks-by-priority";
+import { makeCompleteTask } from "@/application/task/complete-task";
 import type { TaskRepository } from "@/application/task/task-repository";
 import { InMemoryTagRepository } from "@/infrastructure/persistence/in-memory/in-memory-tag-repository";
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
@@ -49,6 +51,8 @@ export function buildContainer(deps: ContainerDeps) {
   return {
     createTask: makeCreateTask(deps),
     listTasks: makeListTasks(deps),
+    listTasksByPriority: makeListTasksByPriority(deps),
+    completeTask: makeCompleteTask(deps),
     getOverdueTasks: makeGetOverdueTasks(deps),
   };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { RequestContext } from "@/application/shared/request-context";
 import { parseInput } from "@/application/shared/parse-input";
+import { listTasksByPriorityInput } from "@/application/task/list-tasks-by-priority";
 import { getContainer } from "@/composition/container";
 import { ValidationError, isValidationError } from "@/domain/shared/errors";
 import type { Task } from "@/domain/task/task";
@@ -43,6 +44,15 @@ function defineQuery<S extends z.ZodObject>(
  */
 const TASK_QUERIES: readonly TaskQuery[] = [
   defineQuery("(no parameters)", z.strictObject({}), (ctx) => getContainer().listTasks(ctx)),
+  // FR-03. The use case's own `priority` schema, so its D-05 message reaches `errors.priority`.
+  defineQuery(
+    "status=PENDING&priority=HIGH|MEDIUM|LOW",
+    z.strictObject({
+      status: z.literal("PENDING", { error: "Status must be PENDING." }),
+      ...listTasksByPriorityInput.shape,
+    }),
+    (ctx, { priority }) => getContainer().listTasksByPriority(ctx, { priority }),
+  ),
   defineQuery("overdue=true", z.strictObject({ overdue: z.literal("true") }), (ctx) => getContainer().getOverdueTasks(ctx)),
 ];
 

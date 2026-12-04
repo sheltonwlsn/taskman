@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { allView } from "./views/all-view";
+import { priorityView } from "./views/priority-view";
 import { overdueView } from "./views/overdue-view";
 
 /** The page's URL search params, as Next.js passes them (TD-09). */
@@ -24,6 +25,7 @@ export interface TaskViewEntry {
 /** Wave 1 slices each append one entry (and its import). */
 export const TASK_VIEWS: readonly TaskViewEntry[] = [
   allView,
+  priorityView,
   overdueView,
 ];
 
