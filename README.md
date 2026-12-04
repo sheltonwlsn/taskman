@@ -33,13 +33,13 @@ Contract: [docs/specs/openapi.yaml](docs/specs/openapi.yaml). Request bodies are
 |---|---|---|---|
 | `GET` | `/api/tasks` | – | `200 { data: Task[] }`: all tasks, insertion order. `400` for any other parameter combination. |
 | `GET` | `/api/tasks?status=PENDING&priority={p}` | – | `200 { data: Task[] }`: PENDING tasks of that priority, due date first, no due date last, then title (FR-03). `400` names HIGH, MEDIUM, LOW for an invalid priority. |
-| `GET` | `/api/tasks?overdue=true` | – | `200 { data: Task[] }`: PENDING tasks due strictly before now, HIGH first, then due date, then title (FR-04) |
+| `GET` | `/api/tasks?overdue=true` | – | `200 { data: Task[] }`: PENDING tasks due strictly before now, HIGH first, then due date, then title (FR-04). `400` for any other parameter combination. |
 | `POST` | `/api/tasks` | `{ "title": string, "priority": "HIGH" \| "MEDIUM" \| "LOW", "dueDate"?: ISO 8601 with offset \| null }` | `201 Task`; `400` invalid input, unknown field or malformed JSON; `409` duplicate title |
 | `PATCH` | `/api/tasks/{title}` (title `encodeURIComponent`-ed) | `{ "status": "COMPLETE" }` | `200 Task`; `400` any other field or status, or no body; `404` unknown title; `409` already complete (FR-02) |
-| `GET` | `/api/tags` | – | `200 { data: Tag[] }`, creation order (FR-06) |
-| `POST` | `/api/tags` | `{ "name": string }` | `201 Tag`; `400` blank name or unknown field; `409` duplicate name, ignoring case (FR-05) |
-| `POST` | `/api/tags/{tagId}/tasks` | `{ "title": string }` | `201 Task`; `400` bad body; `404` unknown tag or task; `409` already tagged (FR-07) |
-| `GET` | `/api/tags/{tagId}/tasks` | – | `200 { data: Task[] }`: tagged tasks, PENDING first (FR-08); `404` unknown tag |
+| `GET` | `/api/tags` | – | `200 { data: Tag[] }`, creation order (FR-06); `400` for any query parameter |
+| `POST` | `/api/tags` | `{ "name": string }` | `201 Tag`; `400` missing or blank name, unknown field or malformed JSON; `409` duplicate name, ignoring case (FR-05) |
+| `POST` | `/api/tags/{tagId}/tasks` | `{ "title": string }` | `201 Task`; `400` missing or blank title, any other field (including `tagId`) or malformed JSON; `404` unknown tag or task; `409` already tagged (FR-07) |
+| `GET` | `/api/tags/{tagId}/tasks` | – | `200 { data: Task[] }`: tagged tasks, PENDING first (FR-08); `400` for any query parameter; `404` unknown tag |
 
 `Task` = `{ title, priority, dueDate: string \| null, status: "PENDING" \| "COMPLETE" }`. `Tag` = `{ id, name }`; the id is generated and opaque. Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details (`application/problem+json`) with a `code` (`VALIDATION_ERROR`, `NOT_FOUND`, `CONFLICT`, `INTERNAL_ERROR`) and, for invalid input, `errors` (field name → messages). Requirements: [docs/product/BRIEF.md](docs/product/BRIEF.md).
 

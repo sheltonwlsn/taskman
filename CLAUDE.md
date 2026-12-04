@@ -70,7 +70,7 @@ Introduce a new abstraction only when it clarifies a boundary or serves a real c
   - spec §13: no pagination, no `GET` for one task, no generic filtering, no media-type checks.
 - **TDs:** a decision in your task brief or from the product owner wins. Otherwise use the spec's recommended option and say so. If a request implies a different option, name the TD and the cons the spec lists for it, and ask.
 - **Open questions (OQ-##):** keep the provisional behaviour in the brief, or the roadmap §2 default.
-- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" means PR-03 has to be re-planned), and ask. Only the product owner decides. Edit the brief only when they explicitly ask in this session: add a D-## row and a changelog entry, and update the roadmap §2 gate.
+- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" now means reworking shipped FR-01 and FR-04 code), and ask. Only the product owner decides. Edit the brief only when they explicitly ask in this session: add a D-## row and a changelog entry, and update the roadmap §2 gate.
 - **Dependencies:** none added or upgraded inside a slice. That includes Next.js upgrade reminders from `next dev` or `next build`: decline them and report the reminder. Dependency changes get their own PR with an ADR row.
 
 ## Working in this repo

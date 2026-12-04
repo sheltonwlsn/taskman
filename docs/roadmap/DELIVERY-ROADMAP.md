@@ -1,6 +1,6 @@
 # Delivery Roadmap: Task and tag operations
 
-Dec 4, 2026 · **Status: v0.2.1. Waves 0, 0b and 1 merged; Wave 2 next.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
+Dec 4, 2026 · **Status: v0.2.1. Waves 0, 0b and 1 merged; Wave 2 next.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3.3](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
 
 > Wave 0's decisions were signed off by the product owner (ADR-014 to ADR-022). Wave 0b and Wave 1 were built on defaults (ADR-023 to ADR-029, pending sign-off). The remaining TDs and OQs are still open: every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
 >
@@ -17,10 +17,10 @@ flowchart LR
     B["PR-00b API foundation"]
     C["PR-00c UI foundation"]
   end
-  subgraph W0b["Wave 0b: tag foundation"]
+  subgraph W0b["Wave 0b: tag foundation (merged)"]
     T0["PR-00d Tag foundation<br/>Tag, port, contract, IdGenerator, container deps"]
   end
-  subgraph W1["Wave 1: features (4 parallel)"]
+  subgraph W1["Wave 1: features (merged)"]
     D["PR-01 FR-02 Complete"]
     E["PR-02 FR-03 List by priority"]
     F["PR-03 FR-04 Overdue"]
@@ -58,14 +58,14 @@ flowchart LR
 | **OQ-05** `.`/`..` titles | PR-01 (expectations of the e2e limit test) | Accepted limitation: test asserts it is documented, not rejected |
 | **OQ-04** title max length | PR-01 (long-title API test) | No limit: test documents `431` for an oversized title |
 | TD-04 query location | PR-02, PR-03, PR-05 | A (in use cases) |
-| **OQ-02** past due dates (R-1) | **PR-03** e2e | Allowed (current behaviour), so fixed-date e2e works. **If decided "reject", re-plan PR-03 before starting it.** |
+| **OQ-02** past due dates (R-1) | PR-03 (merged) | Allowed, and shipped that way. **A "reject" decision now means rework:** FR-01 needs the Clock, and the FR-04 e2e tests need another way to create overdue tasks (TECH-SPEC R-1). |
 | **OQ-03** overdue tie-break | PR-03 | Title, A to Z (D-10) |
 | TD-15 tagging API, TD-16 by-tag API | PR-05 | A, A |
 | **OQ-06** tagging twice | PR-05 | Rejected: `409`, no change |
 | **OQ-07** order within a status group | PR-05 | D-04 order: due date, no due date last, then title |
 | **OQ-08** unknown tag in FR-08 | PR-05 | Not found: `404` |
 | TD-17 tags UI placement | PR-06 | A (everything on `/`) |
-| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show", re-plan PR-05 and PR-06 first:** `TaskView` and the openapi `Task` schema would change. |
+| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show": re-plan PR-06 before it starts, and rework shipped PR-05 code:** `TaskView` and the openapi `Task` schema would change. |
 | **OQ-01** title normalisation | None (one function, `toTaskKey`) | Provisional D-01. If changed, the pinned ordering test (PR-00a) and the case-variant link contract case (PR-00d) update in the same change (R-4, R-7). |
 
 ## 3. Slices
@@ -318,7 +318,8 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `e2e/journeys.spec.ts` (new):
   - FR-03: a COMPLETE task never appears in the priority view (API and UI);
   - FR-04: completing an overdue task removes it from the overdue view;
-  - FR-08 / D-15: completing a tagged task keeps it in the tag's list, now in the COMPLETE group (API).
+  - FR-08 / D-15: completing a tagged task keeps it in the tag's list, now in the COMPLETE group (API). Tag it `@FR-08 @D-15 @D-16`.
+- Fixing one tag in `e2e/fr-05-08-tags-api.spec.ts` (drift r4 #13): the within-group order test carries `@D-16` but uses PENDING tasks only; re-tag it `@FR-08 @OQ-07`.
 - Re-tagging the Wave 0, 0b and 1 e2e tests from `@new` to `@regression`, across those e2e files only (no other edits to them). PR-06's e2e file is not re-tagged here.
 
 **Tests:**
@@ -343,7 +344,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `src/presentation/tag/queries.ts` (new): `getTagViews`, `getTaskViewsByTag`
 - `src/presentation/tag/components/*` (new): the Tags section (input "Tag name", button "Create tag", tag list), and a client context that gives rows the tag list
 - `src/presentation/task/components/views/by-tag-view.tsx` (new, `optimisticCreate: false`): the tag picker and list. No `tag`: picker only, no message. Unknown `tag`: picker, no list and a message.
-- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's on-demand tag control (button "Tag task" reveals a select "Tag" and a button "Apply tag"; hidden on pending rows and when no tags exist; conflict and not-found messages on the row)
+- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's on-demand tag control. Also (drift r4 #2): an empty filtered view must not say "No tasks yet." when tasks exist; give `TaskList` neutral text or an `emptyText` prop, and keep the empty-view assertion in `fr-03-list-by-priority.spec.ts` meaningful. (button "Tag task" reveals a select "Tag" and a button "Apply tag"; hidden on pending rows and when no tags exist; conflict and not-found messages on the row)
 - `src/app/page.tsx`: render the Tags section and the tag-list provider, inside `<Suspense>`
 - `e2e/fr-05-08-tags-ui.spec.ts` (new)
 
@@ -451,7 +452,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 
 ## 7. Multi-agent execution
 
-- **Agents per wave:** Wave 0 had 3 (done). Wave 0b has 1, Wave 1 has 4, Wave 2 has 2. That's 7 more `slice-builder` runs, plus the orchestrator.
+- **Agents per wave:** Wave 0 had 3, Wave 0b had 1 and Wave 1 had 4 (all done). Wave 2 has 2, so 2 more `slice-builder` runs remain, plus the orchestrator.
 - **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …. When `pnpm check` and the full e2e suite pass, push `slice/pr-XX` and open a PR against `main` with `gh pr create` (no auto-merge, no reviewers)." The agent file holds everything else. The last sentence is the explicit ask that CLAUDE.md and `slice-builder` require before pushing. `git push` is an `ask` rule in `settings.json`, and `gh pr create` isn't allowlisted, so unattended slices stop at that step until the product owner approves the prompt or allows it.
 - **Isolation:** each slice in its own git worktree and branch (`slice/pr-XX`), cut from `main` after the previous wave's doc-sync.
   - Run `pnpm install --frozen-lockfile` in each new worktree.

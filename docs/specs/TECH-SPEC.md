@@ -1,6 +1,6 @@
 # Tech Spec: Task and tag operations (FR-01 to FR-08)
 
-Dec 4, 2026 · **Status: Draft v0.3.2.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-16 are built on their recommended defaults (ADR-023 to ADR-029, pending sign-off). TD-17 is still open; the roadmap marks which PRs it gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.3.3.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-16 are built on their recommended defaults (ADR-023 to ADR-029, pending sign-off). TD-17 is still open; the roadmap marks which PRs it gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
@@ -441,6 +441,7 @@ Built in PR-00a. From the tag foundation (PR-00d, §14.7) on, `buildContainer` a
 | FR-07 blank title | input + e2e API | a blank or whitespace-only `title` returns `400`, not `404` |
 | FR-05 / NFR-02 malformed JSON | e2e API | `POST /api/tags` with malformed JSON returns `400` problem+json |
 | D-14 no tagging at creation | e2e API | `POST /api/tasks` with a `tags` field returns `400` (unknown field) |
+| TD-10 / §14.7 process-wide store upgrade | wired (composition) | a store seeded with only `tasks` gains a working `tags` and keeps its tasks (planned: cleanup PR, drift r4 #4) |
 | FR-05 to FR-08 UI / TD-17 | e2e | create a tag (duplicate shows the D-12 message); tag a task from its row; `view=tag` lists it; an unknown `tag` shows the picker, no list and a message |
 
 ## 11. Change surface, foundation change and dependencies (input to step 4)
@@ -479,7 +480,7 @@ For ownership, [`DELIVERY-ROADMAP.md` §5](../roadmap/DELIVERY-ROADMAP.md) is au
 
 | # | Risk or item | Impact | Mitigation |
 |---|---|---|---|
-| R-1 | **OQ-02 rejects past due dates at creation** | Overdue tasks can't be created through any entry point, so FR-04 can't be tested end to end without a test clock, which is ruled out. FR-01 would also need the Clock, because the rule needs "now". | Decide OQ-02 before FR-04 starts. If it's "reject", choose between (a) a seeding path in the server that only exists in test builds, which is production code purely for tests, or (b) covering FR-04 with wired-use-case tests and a fixed clock only, with no e2e. |
+| R-1 | **OQ-02 rejects past due dates at creation** | Overdue tasks can't be created through any entry point, so FR-04 can't be tested end to end without a test clock, which is ruled out. FR-01 would also need the Clock, because the rule needs "now". | FR-04 shipped (PR-03) with past dates allowed, and its e2e tests rely on them. A "reject" decision now means reworking shipped code: FR-01 and the FR-04 e2e tests. If it's "reject", choose between (a) a seeding path in the server that only exists in test builds, which is production code purely for tests, or (b) covering FR-04 with wired-use-case tests and a fixed clock only, with no e2e. |
 | R-2 | Titles that can't be addressed by URL (TD-05) | Some tasks can only be completed from the UI | OQ-04 (length) and OQ-05 (`.` and `..`); e2e tests pin the behaviour |
 | R-3 | `%2F` in a TypeScript route segment | Titles containing `/` can't be completed through the API | e2e test; catch-all segment as a fallback |
 | R-4 | OQ-01 changes `toTaskKey` | Identity and the D-04/D-10 tie-break order both change | The pinned ordering test makes the change visible. Before a database exists, a key migration is needed (note for the cut-over playbook). |
@@ -592,7 +593,7 @@ All live in `application/tag/`, take `(ctx, input)` (D-09) and parse `unknown` i
 - The tag resource is `{ id, name }`. TD-07 and TD-12 apply unchanged: bare resources, `{ data }` collections, Problem Details, bodies parsed as JSON whatever the `Content-Type`, strict bodies.
 - Both `GET`s take no query parameters. Following the TD-06 rule, any parameter returns `400`.
 - **Tagging combines a path value and a body.** `presentation/tag/http/` parses the body with a strict transport schema `{ title }` first, through `parseInput` (§8.5 pattern, like FR-02's PATCH body). Only then does it call `tagTask(ctx, { tagId, title })` with `tagId` taken from the path. A body that carries `tagId`, or any other extra field, returns `400` with `errors.tagId: ["Unknown field."]` (or that field's name). A non-object body returns `400`. The body is never spread into the use-case input, so it can't override the path.
-- `{tagId}` is an opaque value, used as Next.js hands it over, with no extra decoding. Any id that doesn't match a tag returns `404`, never `400`: since ids are opaque, the server can't tell a malformed id from an unknown one.
+- `{tagId}` is an opaque value, used as Next.js hands it over, with no extra decoding. Any non-blank id that doesn't match a tag returns `404`, never `400`: since ids are opaque, the server can't tell a malformed id from an unknown one. A blank id (for example `%20`) fails the use case's input check and returns `400` with `errors.tagId`.
 - HTTP-only parsing lives in `presentation/tag/http/`, and route files in `app/api/tags/` only delegate (§8.5 pattern). The response helpers (`json`, `collection`, `withProblemDetails`, `readJsonBody`) are **imported from `@/presentation/task/http/responses`**, not copied or moved. Nobody owns that file in Wave 1; moving it to a shared folder is a later refactor.
 
 **TD-15: How a task is tagged over HTTP**
@@ -640,6 +641,7 @@ Details for option A:
 
 ## Changelog
 
+- **v0.3.3 (Dec 4, 2026):** From drift-check r4: a blank `tagId` is a `400` (§14.5), and R-1 is restated for shipped FR-04.
 - **v0.3.2 (Dec 4, 2026):** Wave 1 doc-sync. §1 traceability shows FR-02 to FR-04 built, and FR-05 to FR-08 built through the core and API. §2 marks TD-03 to TD-05 and TD-13 to TD-16 as built on defaults (ADR-023 to ADR-029).
 - **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.
 - **v0.3 (Dec 4, 2026):** Tags, from BRIEF v0.4:

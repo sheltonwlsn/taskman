@@ -119,7 +119,9 @@ docs/ARCHITECTURE.md                 this file
 - `GET /api/tasks` → `queryTasks(searchParams)`, which matches the exact parameter combination in the TD-06 dispatch table (`{}`, `status=PENDING&priority=…`, `overdue=true`) → the matching use case → `200 { data }`, or `400` listing the supported combinations.
 - `PATCH /api/tasks/{title}` → `completeTaskFromHttp` decodes the raw path segment and parses the strict merge-patch body → `container.completeTask(ctx, { title })` → `TaskRepository.update(title, completeTask)` (atomic; TD-03) → `200` Task, or `400` / `404` / `409`. A malformed percent-escape never reaches the handler: Next.js answers with a plain-text `500` (documented limit, TECH-SPEC §8.1).
 - `POST /api/tags/{tagId}/tasks` → the strict `{ title }` body is parsed first, and `tagId` comes only from the path → `container.tagTask(ctx, { tagId, title })` → find the tag, find the task by `toTaskKey`, `TagRepository.link(tagId, task.title)` → `201` Task, or `400` / `404` / `409`.
-- `GET /api/tags/{tagId}/tasks` → `container.listTasksByTag` → `200 { data }`, PENDING first (D-16), or `404` for an unknown tag.
+- `GET /api/tags` → any query parameter is a `400` → `container.listTags` → `200 { data }` in creation order.
+- `POST /api/tags` → `readJsonBody` → `container.createTag(ctx, body)` (strict `{ name }`; the id comes from the `IdGenerator`) → `TagRepository.insert` (`ConflictError` on a duplicate name ignoring case) → `201` Tag, or `400` / `409`.
+- `GET /api/tags/{tagId}/tasks` → any query parameter is a `400` → `container.listTasksByTag` → `200 { data }`, PENDING first (D-16), or `404` for an unknown tag.
 
 **Write** (completing a task in the UI): `TaskRow`'s Complete button flips the row optimistically → `completeTaskAction({ title })` → `container.completeTask` → `refresh()`. On an error the row reverts and shows the message.
 
@@ -187,9 +189,9 @@ Few tests, each one able to catch a real regression. No tests written just for c
 |---|---|---|---|
 | Domain unit | `src/domain/**/*.test.ts` | Invariants and edge cases (blank title, trimming, invalid date, identity rule) | Vitest |
 | Input boundary | `src/application/**/*.test.ts` | Parsing edge cases that are classic bugs (timezone offsets, date-only values, priority casing) | Vitest |
-| Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order. A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
-| Wired use case (TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer(deps)` with the in-memory adapters, a fixed clock (and, from the tag foundation on, a fixed id sequence) | Vitest |
-| Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, composition framework ban) | Vitest + ESLint API |
+| Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order, atomic `update` (TD-03). The tag contract adds name uniqueness, links compared through `toTaskKey`, and the duplicate-id `Error` (TD-13). A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
+| Wired use case (TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer({ tasks, clock, tags, ids })` with the in-memory adapters, a fixed clock and a fixed id sequence | Vitest |
+| Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, TD-14 random-id ban, composition framework ban) | Vitest + ESLint API |
 | User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity | Playwright |
 
 Which criterion is tested at which level is set per requirement in [`TECH-SPEC.md` §10](specs/TECH-SPEC.md). E2E tests are tagged `@regression` (shipped behaviour) or `@new` (this PR), so CI can run them separately. Every test names its requirement IDs (see `CLAUDE.md`).
@@ -206,10 +208,11 @@ E2E tests share one in-memory store per run. Each test creates its own data (uni
 5. Cover the user journey in `e2e/`.
 
 ### Swap in a real database
-1. Add `infrastructure/persistence/<db>/<db>-task-repository.ts` implementing `TaskRepository`. Put a unique index on the task key and map its violation to `ConflictError`.
-2. Run `describeTaskRepositoryContract("<Db>TaskRepository", ...)` against it until it passes.
-3. Change `buildRepositories()` in `composition/container.ts`, optionally behind an env flag for a staged cut-over.
-4. Nothing in `domain/`, `application/` or `presentation/` should change. If something has to, the port leaked, so fix the port.
+1. Add `infrastructure/persistence/<db>/<db>-task-repository.ts` implementing `TaskRepository`. Put a unique index on the task key and map its violation to `ConflictError`. Implement `update` as a transaction (`SELECT … FOR UPDATE`, TD-03).
+2. Do the same for `TagRepository`: a tags table with a unique index on the name key, and a links table `(tag_id, task_title)` with a unique index on `(tag_id, task key)` (TD-13).
+3. Run both contract suites (`task-repository.contract.ts`, `tag-repository.contract.ts`) against the new adapters until they pass.
+4. Change `buildRepositories()` in `composition/container.ts`, optionally behind an env flag for a staged cut-over.
+5. Nothing in `domain/`, `application/` or `presentation/` should change. If something has to, the port leaked, so fix the port.
 
 ### Extract a standalone backend
 Copy `domain/` and `application/` as-is, along with `infrastructure/` as needed. Write a new composition root plus an HTTP or RPC adapter (Hono, Fastify, ...). Next.js then calls that service through an `infrastructure/` adapter implementing the same use-case signatures, or calls the HTTP API directly.
@@ -229,6 +232,7 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
   - past due dates allowed at creation (OQ-02)
   - overdue tie-break (OQ-03, in `compareByTitleKey`, applied by FR-04)
   - no title length limit (OQ-04)
+  - titles that are exactly `.` or `..` are allowed but can't be completed through the API (OQ-05)
   - tagging twice is a conflict (OQ-06), order within a tag's status groups (OQ-07), unknown tag is not found (OQ-08)
 
 ## Decision log
