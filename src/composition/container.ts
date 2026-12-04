@@ -7,6 +7,7 @@ import { InMemoryTagRepository } from "@/infrastructure/persistence/in-memory/in
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
 import { randomIdGenerator } from "@/infrastructure/system/random-id-generator";
 import { systemClock } from "@/infrastructure/system/system-clock";
+import { makeGetOverdueTasks } from "@/application/task/get-overdue-tasks";
 
 /**
  * Composition root: the ONLY place that knows which adapter backs which port.
@@ -48,6 +49,7 @@ export function buildContainer(deps: ContainerDeps) {
   return {
     createTask: makeCreateTask(deps),
     listTasks: makeListTasks(deps),
+    getOverdueTasks: makeGetOverdueTasks(deps),
   };
 }
 

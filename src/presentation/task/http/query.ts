@@ -43,6 +43,7 @@ function defineQuery<S extends z.ZodObject>(
  */
 const TASK_QUERIES: readonly TaskQuery[] = [
   defineQuery("(no parameters)", z.strictObject({}), (ctx) => getContainer().listTasks(ctx)),
+  defineQuery("overdue=true", z.strictObject({ overdue: z.literal("true") }), (ctx) => getContainer().getOverdueTasks(ctx)),
 ];
 
 function invalidQuery(fieldErrors: Record<string, string[]> = {}): ValidationError {

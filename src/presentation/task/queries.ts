@@ -17,3 +17,11 @@ export async function getTaskViews(): Promise<TaskView[]> {
   const tasks = await getContainer().listTasks(ctx);
   return tasks.map(toTaskView);
 }
+
+/** FR-04: the overdue tasks, decided on the server by the injected clock (§3.4). Render inside <Suspense>. */
+export async function getOverdueTaskViews(): Promise<TaskView[]> {
+  await connection();
+  const ctx = await getRequestContext();
+  const tasks = await getContainer().getOverdueTasks(ctx);
+  return tasks.map(toTaskView);
+}
