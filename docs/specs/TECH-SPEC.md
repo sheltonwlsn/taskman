@@ -1,6 +1,6 @@
 # Tech Spec: Task and tag operations (FR-01 to FR-08)
 
-Dec 4, 2026 · **Status: Draft v0.3.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (now ADR-014 to ADR-022). TD-03 to TD-05 and the tag decisions TD-13 to TD-17 are still open: each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (now ADR-014 to ADR-022). TD-03 to TD-05 and the tag decisions TD-13 to TD-17 are still open: each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
@@ -183,7 +183,8 @@ Behaviour is built and tested (D-01, D-05, D-06, D-07). Changes from this spec, 
 | Case | Status |
 |---|---|
 | Success | `200` with the updated Task |
-| Malformed JSON, or a malformed percent-escape in the path | `400` |
+| Malformed JSON | `400` |
+| A malformed percent-escape in the path | The framework's plain-text `500` (documented limit, §8.1) |
 | Any field other than `status` (editing is out of scope) | `400` |
 | `status` other than `COMPLETE` (reopening is out of scope) | `400` |
 | Unknown title | `404` |
@@ -261,7 +262,7 @@ Step 2 originally proposed `POST /api/tasks/complete` with `{ title }` in the bo
 | Title is exactly `.` or `..` | Browsers and `fetch` treat these, even encoded as `%2e`, as relative path steps and resolve them away before sending. **Can't be addressed.** | Accepted limitation for now (**OQ-05** in the brief: reject these titles at creation?). The UI isn't affected, because the Server Action takes the title in its body. |
 | Very long title | Node rejects requests whose request line and headers exceed about 16 KiB with `431`. Encoding makes non-ASCII titles 3 to 9 times longer. | Depends on **OQ-04**. A title limit of about 1,000 characters removes the risk. The UI isn't affected. |
 | Unencoded `/` (client bug) | No route matches, and Next.js returns its HTML 404 rather than a Problem body. | Accepted, and documented in openapi.yaml. |
-| Malformed percent-escape (`%E0%A4%A`) | Decoding fails | `400` Problem (`VALIDATION_ERROR`, field `title`) |
+| Malformed percent-escape (`%E0%A4%A`) | Next.js decodes the path before any route handler runs, fails, and returns its own plain-text `500` (found while building PR-01). Only a `src/proxy.ts` could intercept it. | **Accepted limitation** (product owner, Dec 4, 2026). `encodeURIComponent` never produces a malformed escape, so only a broken client hits it. No proxy is added for this case. An e2e test pins the framework `500`, so a framework change shows up. |
 
 The path segment is resolved through `toTaskKey`, so `/api/tasks/BUY%20MILK` completes "Buy milk" (D-01).
 
@@ -396,7 +397,7 @@ Built in PR-00a. From the tag foundation (PR-00d, §14.7) on, `buildContainer` a
 | FR-02 / D-02 already COMPLETE: rejected, no change | domain + wired use case + e2e API | `ConflictError`, then 409 |
 | FR-02 / D-01 case-insensitive lookup | wired use case | completing "BUY MILK" completes "Buy milk" |
 | FR-02 / TD-03 atomic update; identity change rejected | contract | if `change` throws, nothing is written; a key change throws a plain `Error` |
-| FR-02 / TD-05 title with `/`, `%` or spaces; malformed escape | e2e API | PATCH with an encoded title succeeds; a malformed escape returns 400 |
+| FR-02 / TD-05 title with `/`, `%` or spaces; malformed escape | e2e API | PATCH with an encoded title succeeds; a malformed escape is pinned as the framework's plain-text `500` (documented limit, §8.1) |
 | FR-02 / NFR-02 extra field, or `status` other than COMPLETE | e2e API | `400` |
 | FR-02 / D-11 PATCH with no body | e2e API | `400` problem+json; the task is unchanged |
 | FR-02 UI | e2e | Complete button flips the row; no button on COMPLETE rows |
@@ -639,6 +640,7 @@ Details for option A:
 
 ## Changelog
 
+- **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.
 - **v0.3 (Dec 4, 2026):** Tags, from BRIEF v0.4:
   - new §14 (FR-05 to FR-08, D-12 to D-17) with TD-13 to TD-17;
   - §10.3 matrix rows, §11 note, risks R-7 to R-10, §13 exclusions;
