@@ -208,7 +208,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Tests:** every FR-02 row of TECH-SPEC §10.3:
 - [ ] domain and wired: becomes COMPLETE; already COMPLETE returns `ConflictError` with no change; unknown title returns `NotFoundError` with no change; case-insensitive lookup
 - [ ] contract: atomic update; a key change throws a plain `Error`; returns a copy
-- [ ] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, a PATCH with no body returns `400` (D-11), malformed escape returns `400`; an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
+- [ ] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, a PATCH with no body returns `400` (D-11); a malformed escape is pinned as the framework's plain-text `500` (documented limit, TECH-SPEC §8.1); an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
 - [ ] e2e UI: the Complete button flips the row; COMPLETE rows have no button
 
 #### PR-02: FR-03 List by priority
