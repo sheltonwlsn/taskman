@@ -1,9 +1,7 @@
 import { connection, type NextRequest } from "next/server";
-import { getContainer } from "@/composition/container";
-import { getRequestContext } from "@/presentation/shared/request-context";
+import { createTaskFromHttp } from "@/presentation/task/http/create";
 import { queryTasks } from "@/presentation/task/http/query";
-import { collection, json, readJsonBody, withProblemDetails } from "@/presentation/task/http/responses";
-import { toTaskView } from "@/presentation/task/task-view";
+import { collection, json, withProblemDetails } from "@/presentation/task/http/responses";
 
 /**
  * HTTP adapter over the same use cases the UI uses. Exists so non-web clients
@@ -18,8 +16,5 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
-  return withProblemDetails(async () => {
-    const task = await getContainer().createTask(await getRequestContext(), await readJsonBody(request));
-    return json(toTaskView(task), 201);
-  });
+  return withProblemDetails(async () => json(await createTaskFromHttp(request), 201));
 }
