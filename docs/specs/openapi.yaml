@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Task Manager API
-  version: 0.2.0-draft
+  version: 0.2.1-draft
   description: |
     Contract for the HTTP entry point. Source of truth for behaviour is
     docs/specs/TECH-SPEC.md §8 (TD-05, TD-06, TD-07) and §14.5 (tags: TD-15, TD-16);
@@ -12,8 +12,8 @@ info:
     JSON body; single resources are returned bare; collections as `{ data: [...] }`;
     errors as RFC 9457 Problem Details (`application/problem+json`).
 
-    Built so far (Wave 0): `GET /api/tasks` with no parameters, and `POST /api/tasks`.
-    The other operations are specified but not built yet (docs/roadmap/DELIVERY-ROADMAP.md).
+    Every operation in this file is built (Wave 1). TD-05, TD-15 and TD-16 are built on their
+    recommended defaults, pending sign-off (ADR-025, ADR-028, ADR-029).
 servers:
   - url: http://localhost:3000
 paths:
@@ -25,8 +25,7 @@ paths:
         Exactly one of these parameter combinations is supported (TD-06). Names and
         values match exactly and case-sensitively. Anything else returns 400:
         unknown, repeated or empty parameters, case variants, partial combinations.
-        That 400 lists the supported combinations in `detail`. Until FR-03 and FR-04
-        ship, only the "none" row is live.
+        That 400 lists the supported combinations in `detail`.
 
         | Parameters                         | Returns                                        | Requirement |
         |------------------------------------|------------------------------------------------|-------------|
@@ -149,8 +148,8 @@ paths:
         in: path
         required: true
         description: |
-          The tag id returned by createTag. Opaque: clients must not parse it. Any value
-          that matches no tag returns 404.
+          The tag id returned by createTag. Opaque: clients must not parse it. Any non-blank
+          value that matches no tag returns 404; a blank one returns 400.
         schema: { type: string, minLength: 1 }
     get:
       operationId: listTasksByTag

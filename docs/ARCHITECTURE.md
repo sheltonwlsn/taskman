@@ -32,7 +32,7 @@ The codebase is a pragmatic Clean Architecture. **Dependencies only point inward
 ├──────────────────────────────────────────────────────────────┤
 │ composition/    Composition root: wires adapters to ports     │
 ├──────────────────────────────────────────────────────────────┤
-│ infrastructure/ Adapters: persistence, clock                  │
+│ infrastructure/ Adapters: persistence, clock, ids             │
 ├──────────────────────────────────────────────────────────────┤
 │ application/    Use cases, ports (interfaces), input parsing  │
 ├──────────────────────────────────────────────────────────────┤
@@ -58,36 +58,51 @@ src/
   domain/
     shared/errors.ts                 DomainError, ValidationError, NotFoundError, ConflictError + is* guards
     task/task.ts                     Task (4 attributes), PRIORITIES (allowed values; display order only), createTask(), toTaskKey()
-    task/ordering.ts                 PRIORITY_RANK, comparators, isOverdue (pure rules: NFR-04, D-03, D-04, D-10)
+    task/ordering.ts                 PRIORITY_RANK, STATUS_RANK, comparators, isOverdue (pure rules: NFR-04, D-03, D-04, D-10, D-16)
+    task/lifecycle.ts                completeTask() (FR-02, D-02)
+    tag/tag.ts                       Tag { id, name }, createTag(), toTagKey() (D-12)
   application/
-    shared/ports.ts                  Clock (the only source of "now", NFR-01)
+    shared/ports.ts                  Clock (the only source of "now", NFR-01) and IdGenerator (the only source of ids, TD-14)
     shared/request-context.ts        Actor + RequestContext (the auth seam)
     shared/parse-input.ts            Zod -> ValidationError at the boundary; unknown fields keyed by name
-    task/task-repository.ts          TaskRepository port (insert, list)
+    task/task-repository.ts          TaskRepository port (insert, list, atomic update: TD-03)
     task/create-task.ts              FR-01 use case + strict input schema (D-05, D-06)
+    task/complete-task.ts            FR-02 use case (update + completeTask)
+    task/list-tasks-by-priority.ts   FR-03 use case (D-04, D-05)
+    task/get-overdue-tasks.ts        FR-04 use case (Clock read once; D-03, D-10, NFR-04)
     task/list-tasks.ts               list-all, for the UI entry point (not a product requirement)
+    tag/tag-repository.ts            TagRepository port: tags and their links to tasks (TD-13)
+    tag/create-tag.ts, list-tags.ts, tag-task.ts, list-tasks-by-tag.ts     FR-05 to FR-08 use cases
   infrastructure/
-    persistence/task-repository.contract.ts      behaviour every adapter must pass
-    persistence/in-memory/in-memory-task-repository.ts
+    persistence/task-repository.contract.ts      behaviour every task adapter must pass
+    persistence/tag-repository.contract.ts       behaviour every tag adapter must pass
+    persistence/in-memory/in-memory-task-repository.ts, in-memory-tag-repository.ts
     system/system-clock.ts           Clock implementation, wired by the container
+    system/random-id-generator.ts    IdGenerator implementation (crypto.randomUUID), wired by the container
   composition/
-    container.ts                     the ONLY file that picks implementations; buildContainer(deps) for wired tests
-    lint-rules.test.ts               proves the TD-08 lint rule and the composition/ framework ban
+    container.ts                     the ONLY file that picks implementations; buildContainer({ tasks, clock, tags, ids }) for wired tests
+    fr-0N-*.test.ts                  wired-use-case tests per requirement (TD-10)
+    lint-rules.test.ts               proves the TD-08 and TD-14 lint rules and the composition/ framework ban
   presentation/
     shared/request-context.ts        getRequestContext(): one fixed local actor today
     shared/errors.ts                 core errors -> ActionResult / Problem Details / HTTP status
     task/task-view.ts                TaskView (JSON-safe view model)
-    task/queries.ts                  reads for Server Components
-    task/actions.ts                  Server Actions (writes)
+    task/queries.ts                  reads for Server Components (all, by priority, overdue)
+    task/actions.ts                  Server Actions (create, complete)
     task/http/query.ts               TD-06 dispatch table for GET /api/tasks
+    task/http/complete.ts            PATCH /api/tasks/{title}: path decoding + strict merge-patch body (TD-05)
     task/http/responses.ts           json, collection, problem, withProblemDetails, readJsonBody (TD-07, TD-12)
     task/components/                 TasksSection (server: resolves the view), CreateTaskForm + PendingTasksProvider,
-                                     TaskList, TaskRow, ViewSelector, LocalTime (TD-11), views.ts registry (TD-09),
-                                     views/all-view.tsx
+                                     TaskList, TaskRow (Complete button), ViewSelector, LocalTime (TD-11),
+                                     views.ts registry (TD-09), views/{all,priority,overdue}-view.tsx
+    tag/tag-view.ts                  TagView (JSON-safe view model)
+    tag/http/tags.ts                 /api/tags handlers: strict { title } tagging body, no-query-parameter rule (TD-15, TD-16)
   app/
     page.tsx, layout.tsx             thin: compose presentation components; page passes searchParams down
-    api/tasks/route.ts               HTTP adapter over the same use cases; delegates to presentation/task/http
-e2e/                                 Playwright user-journey tests (fr-01-create, api-conventions, entry-points)
+    api/tasks/route.ts               GET (TD-06 queries) and POST; delegates to presentation/task/http
+    api/tasks/[title]/route.ts       PATCH (FR-02); delegates to presentation/task/http/complete
+    api/tags/route.ts, api/tags/[tagId]/tasks/route.ts   tag routes; delegate to presentation/tag/http
+e2e/                                 Playwright user-journey tests (fr-01 to fr-04, fr-05-08-tags-api, api-conventions, entry-points)
 docs/ARCHITECTURE.md                 this file
 ```
 
@@ -101,7 +116,14 @@ docs/ARCHITECTURE.md                 this file
 
 **HTTP:** route handlers wrap their work in `withProblemDetails`, so anything thrown becomes a Problem response.
 - `POST /api/tasks` → `readJsonBody` (malformed JSON is a `400`, whatever the `Content-Type`, TD-12) → the same `container.createTask(ctx, body)` → `201` bare Task, or `400` / `409` / `500` Problem.
-- `GET /api/tasks` → `queryTasks(searchParams)`, which matches the exact parameter combination in the TD-06 dispatch table (only `{}` today) → `200 { data }`, or `400` listing the supported combinations.
+- `GET /api/tasks` → `queryTasks(searchParams)`, which matches the exact parameter combination in the TD-06 dispatch table (`{}`, `status=PENDING&priority=…`, `overdue=true`) → the matching use case → `200 { data }`, or `400` listing the supported combinations.
+- `PATCH /api/tasks/{title}` → `completeTaskFromHttp` decodes the raw path segment and parses the strict merge-patch body → `container.completeTask(ctx, { title })` → `TaskRepository.update(title, completeTask)` (atomic; TD-03) → `200` Task, or `400` / `404` / `409`. A malformed percent-escape never reaches the handler: Next.js answers with a plain-text `500` (documented limit, TECH-SPEC §8.1).
+- `POST /api/tags/{tagId}/tasks` → the strict `{ title }` body is parsed first, and `tagId` comes only from the path → `container.tagTask(ctx, { tagId, title })` → find the tag, find the task by `toTaskKey`, `TagRepository.link(tagId, task.title)` → `201` Task, or `400` / `404` / `409`.
+- `GET /api/tags` → any query parameter is a `400` → `container.listTags` → `200 { data }` in creation order.
+- `POST /api/tags` → `readJsonBody` → `container.createTag(ctx, body)` (strict `{ name }`; the id comes from the `IdGenerator`) → `TagRepository.insert` (`ConflictError` on a duplicate name ignoring case) → `201` Tag, or `400` / `409`.
+- `GET /api/tags/{tagId}/tasks` → any query parameter is a `400` → `container.listTasksByTag` → `200 { data }`, PENDING first (D-16), or `404` for an unknown tag.
+
+**Write** (completing a task in the UI): `TaskRow`'s Complete button flips the row optimistically → `completeTaskAction({ title })` → `container.completeTask` → `refresh()`. On an error the row reverts and shows the message.
 
 ## Core mechanisms
 
@@ -128,7 +150,7 @@ Core code throws `DomainError` subclasses that carry a stable `code`. `presentat
 |---|---|---|---|
 | `ValidationError` | `VALIDATION_ERROR` | 400 | field message. Unknown fields are reported under their own name ("Unknown field."); malformed JSON has detail "Request body must be valid JSON." and no `errors`. |
 | `NotFoundError` | `NOT_FOUND` | 404 | message |
-| `ConflictError` | `CONFLICT` | 409 | message (duplicate title; already complete, from FR-02) |
+| `ConflictError` | `CONFLICT` | 409 | message (duplicate title; already complete, FR-02; duplicate tag name, FR-05; task already tagged, FR-07) |
 | anything else | `INTERNAL_ERROR` | 500 | generic message, details logged server-side only |
 
 **Use the `isValidationError()`-style guards, never `instanceof`.** See [ADR-008](#decision-log).
@@ -167,9 +189,9 @@ Few tests, each one able to catch a real regression. No tests written just for c
 |---|---|---|---|
 | Domain unit | `src/domain/**/*.test.ts` | Invariants and edge cases (blank title, trimming, invalid date, identity rule) | Vitest |
 | Input boundary | `src/application/**/*.test.ts` | Parsing edge cases that are classic bugs (timezone offsets, date-only values, priority casing) | Vitest |
-| Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order. A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
-| Wired use case (TD-10; first tests arrive in Wave 1) | `src/composition/*.test.ts` | Use cases built through `buildContainer(deps)` with the in-memory adapters, a fixed clock (and, from the tag foundation on, a fixed id sequence) | Vitest |
-| Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, composition framework ban) | Vitest + ESLint API |
+| Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order, atomic `update` (TD-03). The tag contract adds name uniqueness, links compared through `toTaskKey`, and the duplicate-id `Error` (TD-13). A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
+| Wired use case (TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer({ tasks, clock, tags, ids })` with the in-memory adapters, a fixed clock and a fixed id sequence | Vitest |
+| Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, TD-14 random-id ban, composition framework ban) | Vitest + ESLint API |
 | User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity | Playwright |
 
 Which criterion is tested at which level is set per requirement in [`TECH-SPEC.md` §10](specs/TECH-SPEC.md). E2E tests are tagged `@regression` (shipped behaviour) or `@new` (this PR), so CI can run them separately. Every test names its requirement IDs (see `CLAUDE.md`).
@@ -186,10 +208,11 @@ E2E tests share one in-memory store per run. Each test creates its own data (uni
 5. Cover the user journey in `e2e/`.
 
 ### Swap in a real database
-1. Add `infrastructure/persistence/<db>/<db>-task-repository.ts` implementing `TaskRepository`. Put a unique index on the task key and map its violation to `ConflictError`.
-2. Run `describeTaskRepositoryContract("<Db>TaskRepository", ...)` against it until it passes.
-3. Change `buildRepositories()` in `composition/container.ts`, optionally behind an env flag for a staged cut-over.
-4. Nothing in `domain/`, `application/` or `presentation/` should change. If something has to, the port leaked, so fix the port.
+1. Add `infrastructure/persistence/<db>/<db>-task-repository.ts` implementing `TaskRepository`. Put a unique index on the task key and map its violation to `ConflictError`. Implement `update` as a transaction (`SELECT … FOR UPDATE`, TD-03).
+2. Do the same for `TagRepository`: a tags table with a unique index on the name key, and a links table `(tag_id, task_title)` with a unique index on `(tag_id, task key)` (TD-13).
+3. Run both contract suites (`task-repository.contract.ts`, `tag-repository.contract.ts`) against the new adapters until they pass.
+4. Change `buildRepositories()` in `composition/container.ts`, optionally behind an env flag for a staged cut-over.
+5. Nothing in `domain/`, `application/` or `presentation/` should change. If something has to, the port leaked, so fix the port.
 
 ### Extract a standalone backend
 Copy `domain/` and `application/` as-is, along with `infrastructure/` as needed. Write a new composition root plus an HTTP or RPC adapter (Hono, Fastify, ...). Next.js then calls that service through an `infrastructure/` adapter implementing the same use-case signatures, or calls the HTTP API directly.
@@ -202,12 +225,15 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 - **Data is lost on restart.** Storage is process memory.
 - **Single instance only.** Two replicas would each have their own data. Move to a real store before scaling out.
 - **No auth, no ownership.** Anyone who can reach the server is `local-user`, and all tasks are shared.
-- **Partially built.** The Task model, FR-01 (create) and the Wave 0 foundation (ordering rules, Problem Details, query dispatch, view registry, `<LocalTime>`) are in place. FR-02 (complete), FR-03 (list by priority), FR-04 (overdue) and tags (FR-05 to FR-08) are not built yet; the delivery roadmap schedules them.
+- **Partially built.** FR-01 to FR-04 are built through both entry points. Tags (FR-05 to FR-08) are built through the core and the HTTP API; the tags UI (PR-06) and the cross-feature journeys (PR-04) are scheduled in Wave 2.
+- **A malformed percent-escape in `/api/tasks/{title}`** gets the framework's plain-text `500`, not a Problem body (TECH-SPEC §8.1, accepted by the product owner).
 - **Provisional rules** are coded in one place each, pending the brief's open questions:
   - title identity (OQ-01, in `toTaskKey`)
   - past due dates allowed at creation (OQ-02)
-  - overdue tie-break (OQ-03, in `compareByTitleKey`; applied when FR-04 is built)
+  - overdue tie-break (OQ-03, in `compareByTitleKey`, applied by FR-04)
   - no title length limit (OQ-04)
+  - titles that are exactly `.` or `..` are allowed but can't be completed through the API (OQ-05)
+  - tagging twice is a conflict (OQ-06), order within a tag's status groups (OQ-07), unknown tag is not found (OQ-08)
 
 ## Decision log
 
@@ -235,6 +261,13 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 | ADR-020 | 2026-12-04 | **TD-10:** use-case tests are wired tests in `src/composition/*.test.ts`, built with the exported `buildContainer(deps)`, in-memory adapters and fixed ports. No lint exception for `application/` tests. Signed off by the product owner. | Keeps ADR-002 intact; exercises real wiring | Wired tests get slow, or a second adapter needs the same tests |
 | ADR-021 | 2026-12-04 | **TD-11:** dates render through `<LocalTime>`: `<time dateTime>` with `suppressHydrationWarning`, plus an inline script that rewrites the text to browser-local time before first paint. Signed off by the product owner. | No hydration mismatch and no flash (the Next.js-documented pattern) | A Content Security Policy is added (the script needs a nonce) |
 | ADR-022 | 2026-12-04 | **TD-12:** no media-type check. POST and PATCH bodies are parsed as JSON whatever the `Content-Type`; malformed JSON is a `400`, never a `500`. Signed off by the product owner. | Simple and consistent; nothing in the brief asks for `415` | Clients need strict HTTP semantics |
+| ADR-023 | 2026-12-04 | **TD-03:** completing is an atomic `TaskRepository.update(title, change)`. `change` gets a copy; if it throws, nothing is written; an identity change is a plain `Error`. **Default, pending sign-off.** | No check-then-write race; the rule stays in the domain (`completeTask`) | A database adapter is added (implement as a transaction) |
+| ADR-024 | 2026-12-04 | **TD-04:** filtering and sorting run in use cases over `list()`, using only `domain/task/ordering.ts` (FR-03, FR-04, FR-08). **Default, pending sign-off.** | One implementation of every rule; adapters stay tiny | More than about 10k tasks, or p95 above 100 ms (TECH-SPEC §3.3) |
+| ADR-025 | 2026-12-04 | **TD-05:** `PATCH /api/tasks/{title}` with `{ "status": "COMPLETE" }`; the title is a percent-encoded path segment, decoded once in `presentation/task/http/complete.ts`. Documented limits: `.` and `..`, oversized titles (`431`), unencoded `/`, and malformed escapes (framework `500`, accepted by the product owner). **Default, pending sign-off** (the malformed-escape limit is signed off). | Standard REST (D-11) | OQ-04 or OQ-05 decided, or a framework change lets the handler see malformed escapes |
+| ADR-026 | 2026-12-04 | **TD-13:** task–tag links are records `(tagId, task title as stored)` behind the `TagRepository` port, compared through `toTaskKey`. No derived key is stored (ADR-011). **Default, pending sign-off.** | Task and Tag stay unchanged (D-12); maps to a join table | Links get a lifecycle of their own (split the port) |
+| ADR-027 | 2026-12-04 | **TD-14:** tag ids come from an injected `IdGenerator` (`randomIdGenerator` uses `crypto.randomUUID()`). Lint bans random-id calls and imports (`crypto`, `uuid`, `nanoid`) in `domain/` and `application/`, merged into the existing boundary rule. **Default, pending sign-off.** | Deterministic tests; mirrors the `Clock` | Randomness hides in an allowed dependency |
+| ADR-028 | 2026-12-04 | **TD-15:** tagging is `POST /api/tags/{tagId}/tasks` with a strict `{ title }` body, parsed before the use case; `tagId` comes only from the path. **Default, pending sign-off.** | Every title works (no path limits); a body can't override the path | OQ-06 decided "accept" (idempotent tagging) |
+| ADR-029 | 2026-12-04 | **TD-16:** a tag's tasks are `GET /api/tags/{tagId}/tasks`; any query parameter is a `400`. **Default, pending sign-off.** | Same resource as tagging; `404` for an unknown tag is natural | Tag queries need combining with other filters |
 
 ## Open questions
 

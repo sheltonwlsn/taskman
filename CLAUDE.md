@@ -4,7 +4,7 @@ Create, complete and query tasks. Next.js 16.5 (App Router, `cacheComponents` on
 
 @AGENTS.md
 
-**State:** FR-01 (create) and the Wave 0 foundation (PR-00a/b/c) are built. FR-02 to FR-04 and tags (FR-05 to FR-08) are specified but **not built**. Build in roadmap order: Wave 0b (PR-00d, tag foundation) merges before any Wave 1 slice. If a request maps to a slice whose "Depends on" slices aren't merged, say so and stop.
+**State:** FR-01 to FR-04 are built through both entry points, and tags (FR-05 to FR-08) through the core and the HTTP API (Waves 0, 0b and 1 merged). Wave 2 is next: PR-04 (cross-feature journeys, regression tagging) and PR-06 (tags UI). If a request maps to a slice whose "Depends on" slices aren't merged, say so and stop.
 
 ## Where the truth lives
 
@@ -39,7 +39,7 @@ Follow Clean Architecture's dependency rule: `app → presentation → compositi
 - `src/domain/` owns the Task model (exactly four attributes: title, priority, dueDate, status), the allowed priorities and statuses, invariants, and the pure ordering rules in `ordering.ts`. It also owns the Tag model (`domain/tag/`: id and name). Tags are never a task attribute; task–tag links live outside both (D-12). It imports only `domain/`: no other layer, no npm package.
 - `src/application/` owns task and tag operations and query behaviour: one factory use case per operation (`make<Verb><Noun>`, ADR-013). It also owns the interfaces it needs (the `TaskRepository`, `TagRepository`, `Clock` and `IdGenerator` ports) and input-shape parsing (`parseInput`). Time arrives only through the injected `Clock`, and tag ids only through the injected `IdGenerator` (TD-14).
 - `src/infrastructure/` implements those interfaces: the in-memory repositories and their Maps, the system clock and the random id generator. Map access and the storage representation stay private to the adapter.
-- `src/composition/` is the entry point that wires adapters to the use cases: `container.ts` for the app, `buildContainer(deps)` for wired tests (`{ tasks, clock }` today; `{ tasks, clock, tags, ids }` from PR-00d on). No other code chooses implementations.
+- `src/composition/` is the entry point that wires adapters to the use cases: `container.ts` for the app, `buildContainer({ tasks, clock, tags, ids })` for wired tests. No other code chooses implementations.
 - `src/presentation/` and `src/app/` are thin adapters (Server Actions, route handlers, components). HTTP-only parsing (PATCH body, TD-06 query combinations, path decoding, the tagging body) lives in `presentation/<feature>/http/` (`task/http/`, `tag/http/`); `app/api/**/route.ts` only delegates. Presentation never imports `infrastructure/`. The UI never filters, sorts or decides "overdue"; it renders what a use case returns.
 
 Introduce a new abstraction only when it clarifies a boundary or serves a real caller. A single `TaskService` isn't used, because parallel slices need one file per operation (ADR-013).
@@ -70,7 +70,7 @@ Introduce a new abstraction only when it clarifies a boundary or serves a real c
   - spec §13: no pagination, no `GET` for one task, no generic filtering, no media-type checks.
 - **TDs:** a decision in your task brief or from the product owner wins. Otherwise use the spec's recommended option and say so. If a request implies a different option, name the TD and the cons the spec lists for it, and ask.
 - **Open questions (OQ-##):** keep the provisional behaviour in the brief, or the roadmap §2 default.
-- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" means PR-03 has to be re-planned), and ask. Only the product owner decides. Edit the brief only when they explicitly ask in this session: add a D-## row and a changelog entry, and update the roadmap §2 gate.
+- **If a request contradicts the brief** (out of scope, or a D-## rule) **or settles an OQ**, don't silently comply or refuse. Name the ID, state the consequence (roadmap §2, spec §12; for example, OQ-02 "reject" now means reworking shipped FR-01 and FR-04 code), and ask. Only the product owner decides. Edit the brief only when they explicitly ask in this session: add a D-## row and a changelog entry, and update the roadmap §2 gate.
 - **Dependencies:** none added or upgraded inside a slice. That includes Next.js upgrade reminders from `next dev` or `next build`: decline them and report the reminder. Dependency changes get their own PR with an ADR row.
 
 ## Working in this repo

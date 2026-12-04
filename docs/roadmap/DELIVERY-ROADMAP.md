@@ -1,8 +1,8 @@
 # Delivery Roadmap: Task and tag operations
 
-Dec 4, 2026 · **Status: v0.2. Wave 0 merged; tags added.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
+Dec 4, 2026 · **Status: v0.2.1. Waves 0, 0b and 1 merged; Wave 2 next.** Built with the `pr-roadmap` skill from [TECH-SPEC v0.3.3](../specs/TECH-SPEC.md) and [BRIEF v0.4](../product/BRIEF.md).
 
-> Wave 0's decisions were signed off by the product owner (ADR-014 to ADR-022). The other TDs and OQs are still open: every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
+> Wave 0's decisions were signed off by the product owner (ADR-014 to ADR-022). Wave 0b and Wave 1 were built on defaults (ADR-023 to ADR-029, pending sign-off). The remaining TDs and OQs are still open: every slice below names the decisions that gate it and the **default** to use if a decision is still open when the slice starts.
 >
 > **Test-tag notation on cards:** for Playwright tests, `@ID` is the `tag` option. For Vitest tests, the same IDs go in the `describe` title (CLAUDE.md), for example `describe("FR-05 / D-12: createTag", …)`.
 
@@ -17,10 +17,10 @@ flowchart LR
     B["PR-00b API foundation"]
     C["PR-00c UI foundation"]
   end
-  subgraph W0b["Wave 0b: tag foundation"]
+  subgraph W0b["Wave 0b: tag foundation (merged)"]
     T0["PR-00d Tag foundation<br/>Tag, port, contract, IdGenerator, container deps"]
   end
-  subgraph W1["Wave 1: features (4 parallel)"]
+  subgraph W1["Wave 1: features (merged)"]
     D["PR-01 FR-02 Complete"]
     E["PR-02 FR-03 List by priority"]
     F["PR-03 FR-04 Overdue"]
@@ -36,13 +36,15 @@ flowchart LR
   D & T1 --> T2
 ```
 
-**Critical path:** Wave 0 (done), doc-sync (done in the v0.2 docs PR), Wave 0b, doc-sync, Wave 1, doc-sync, Wave 2. Nothing in a wave waits on anything else in that wave.
+**Critical path:** Wave 0, Wave 0b and Wave 1 are done, with their doc-syncs. Next: Wave 2. Nothing in a wave waits on anything else in that wave.
 
 **Why Wave 0b exists:** PR-00d changes the `buildContainer` deps type to `{ tasks, clock, tags, ids }`. If that happened inside Wave 1, the wired tests PR-01 to PR-03 write against `{ tasks, clock }` would stop compiling at merge (TECH-SPEC §14.7).
 
 **Already delivered:**
 - Step 1: FR-01 behaviour (D-01, D-05, D-06, D-07), the repository contract for insert and list, and the input-boundary tests.
 - Wave 0 (PRs #1, #2, #3): the FR-01 deltas, ordering rules, clock lint, Problem Details, query dispatch, view registry and `<LocalTime>`.
+- Wave 0b (PR #5): the tag foundation.
+- Wave 1 (PRs #9, #7, #6, #8): FR-02, FR-03, FR-04, and tags through the core and API. Built as stacked PRs on the docs PR (#4) and PR-00d; all merged on Dec 4, 2026.
 
 ## 2. Gating decisions
 
@@ -56,14 +58,14 @@ flowchart LR
 | **OQ-05** `.`/`..` titles | PR-01 (expectations of the e2e limit test) | Accepted limitation: test asserts it is documented, not rejected |
 | **OQ-04** title max length | PR-01 (long-title API test) | No limit: test documents `431` for an oversized title |
 | TD-04 query location | PR-02, PR-03, PR-05 | A (in use cases) |
-| **OQ-02** past due dates (R-1) | **PR-03** e2e | Allowed (current behaviour), so fixed-date e2e works. **If decided "reject", re-plan PR-03 before starting it.** |
+| **OQ-02** past due dates (R-1) | PR-03 (merged) | Allowed, and shipped that way. **A "reject" decision now means rework:** FR-01 needs the Clock, and the FR-04 e2e tests need another way to create overdue tasks (TECH-SPEC R-1). |
 | **OQ-03** overdue tie-break | PR-03 | Title, A to Z (D-10) |
 | TD-15 tagging API, TD-16 by-tag API | PR-05 | A, A |
 | **OQ-06** tagging twice | PR-05 | Rejected: `409`, no change |
 | **OQ-07** order within a status group | PR-05 | D-04 order: due date, no due date last, then title |
 | **OQ-08** unknown tag in FR-08 | PR-05 | Not found: `404` |
 | TD-17 tags UI placement | PR-06 | A (everything on `/`) |
-| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show", re-plan PR-05 and PR-06 first:** `TaskView` and the openapi `Task` schema would change. |
+| **OQ-09** showing a task's tags | PR-06 | Not shown (tag view only). **If decided "show": re-plan PR-06 before it starts, and rework shipped PR-05 code:** `TaskView` and the openapi `Task` schema would change. |
 | **OQ-01** title normalisation | None (one function, `toTaskKey`) | Provisional D-01. If changed, the pinned ordering test (PR-00a) and the case-variant link contract case (PR-00d) update in the same change (R-4, R-7). |
 
 ## 3. Slices
@@ -141,9 +143,9 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - [x] e2e: local time is in place before React loads (no flash) (`@TD-11`)
 - [x] e2e: an unknown `view` falls back to all tasks (`@TD-09`)
 
-### Wave 0b: tag foundation (alone; after Wave 0, before Wave 1)
+### Wave 0b: tag foundation (merged)
 
-#### PR-00d: Tag foundation (Tag, storage port, ids, container deps)
+#### PR-00d: Tag foundation (Tag, storage port, ids, container deps) · merged ([#5](https://github.com/sheltonwlsn/taskman/pull/5))
 
 | | |
 |---|---|
@@ -173,15 +175,15 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Must not touch:** any task use case, presentation, `app/`, e2e files.
 
 **Tests (TECH-SPEC §10.3):**
-- [ ] domain `tag.test.ts`: `describe("FR-05 / D-12: createTag")`: trims the name; a blank or whitespace-only name is a `ValidationError` on `name`; `toTagKey` ignores case and surrounding whitespace
-- [ ] domain `ordering.test.ts`: `describe("FR-08 / D-16: compareByStatusPendingFirst")`: PENDING before COMPLETE
-- [ ] contract, run against the in-memory adapter: every §14.2 case, including the duplicate-id `Error` and case-variant links (`FR-05`, `FR-06`, `FR-07`, `FR-08`, `NFR-03`)
-- [ ] `lint-rules.test.ts`: `describe("TD-14: …")`: every §14.3 call and import ban fires in `domain/` and `application/`, and an `application/` layer-boundary import still fails
-- [ ] The full existing suite still passes (no e2e changes)
+- [x] domain `tag.test.ts`: `describe("FR-05 / D-12: createTag")`: trims the name; a blank or whitespace-only name is a `ValidationError` on `name`; `toTagKey` ignores case and surrounding whitespace
+- [x] domain `ordering.test.ts`: `describe("FR-08 / D-16: compareByStatusPendingFirst")`: PENDING before COMPLETE
+- [x] contract, run against the in-memory adapter: every §14.2 case, including the duplicate-id `Error` and case-variant links (`FR-05`, `FR-06`, `FR-07`, `FR-08`, `NFR-03`)
+- [x] `lint-rules.test.ts`: `describe("TD-14: …")`: every §14.3 call and import ban fires in `domain/` and `application/`, and an `application/` layer-boundary import still fails
+- [x] The full existing suite still passes (no e2e changes)
 
-### Wave 1: features (start after Wave 0b is merged and doc-synced)
+### Wave 1: features (merged)
 
-#### PR-01: FR-02 Complete a task
+#### PR-01: FR-02 Complete a task · merged ([#9](https://github.com/sheltonwlsn/taskman/pull/9))
 
 | | |
 |---|---|
@@ -206,12 +208,12 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Shared, append-only:** `src/composition/container.ts`: one entry (`completeTask: makeCompleteTask(deps)`) plus its import.
 
 **Tests:** every FR-02 row of TECH-SPEC §10.3:
-- [ ] domain and wired: becomes COMPLETE; already COMPLETE returns `ConflictError` with no change; unknown title returns `NotFoundError` with no change; case-insensitive lookup
-- [ ] contract: atomic update; a key change throws a plain `Error`; returns a copy
-- [ ] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, a PATCH with no body returns `400` (D-11); a malformed escape is pinned as the framework's plain-text `500` (documented limit, TECH-SPEC §8.1); an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
-- [ ] e2e UI: the Complete button flips the row; COMPLETE rows have no button
+- [x] domain and wired: becomes COMPLETE; already COMPLETE returns `ConflictError` with no change; unknown title returns `NotFoundError` with no change; case-insensitive lookup
+- [x] contract: atomic update; a key change throws a plain `Error`; returns a copy
+- [x] e2e API: `200`, `404`, `409`, extra field returns `400`, `status: PENDING` returns `400`, a PATCH with no body returns `400` (D-11); a malformed escape is pinned as the framework's plain-text `500` (documented limit, TECH-SPEC §8.1); an encoded `/`, `%` or space in the title works; `.`/`..` and an oversized title are pinned as documented limits
+- [x] e2e UI: the Complete button flips the row; COMPLETE rows have no button
 
-#### PR-02: FR-03 List by priority
+#### PR-02: FR-03 List by priority · merged ([#7](https://github.com/sheltonwlsn/taskman/pull/7))
 
 | | |
 |---|---|
@@ -237,11 +239,11 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Fixtures:** COMPLETE tasks are built directly (`{ ...createTask(…), status: "COMPLETE" }`, then `insert`). `completeTask` doesn't exist until PR-01 merges.
 
 **Tests:** every FR-03 row of §10.3 except the e2e COMPLETE-exclusion check, which moves to PR-04 because it needs FR-02:
-- [ ] wired: only PENDING; only that priority; D-04 order; NFR-03 copy
-- [ ] e2e API and UI: the happy path (tasks of another priority are absent; relative D-04 order); an invalid priority returns `400`, naming HIGH, MEDIUM and LOW
-- [ ] e2e UI: `view=priority` with an invalid `priority` shows the selector, no list, and the D-05 message (TD-09)
+- [x] wired: only PENDING; only that priority; D-04 order; NFR-03 copy
+- [x] e2e API and UI: the happy path (tasks of another priority are absent; relative D-04 order); an invalid priority returns `400`, naming HIGH, MEDIUM and LOW
+- [x] e2e UI: `view=priority` with an invalid `priority` shows the selector, no list, and the D-05 message (TD-09)
 
-#### PR-03: FR-04 Get overdue tasks
+#### PR-03: FR-04 Get overdue tasks · merged ([#6](https://github.com/sheltonwlsn/taskman/pull/6))
 
 | | |
 |---|---|
@@ -263,10 +265,10 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Fixtures:** COMPLETE tasks are built directly, as in PR-02.
 
 **Tests:** every FR-04 row of §10.3 except "completing removes it from the view", which moves to PR-04:
-- [ ] wired, with a fixed clock: strict boundary; severity order with MEDIUM before LOW; then due date; then D-10; excludes tasks with no due date and COMPLETE tasks; NFR-03 copy
-- [ ] e2e API and UI: a task due in 2000 is listed; one due in 2100 isn't
+- [x] wired, with a fixed clock: strict boundary; severity order with MEDIUM before LOW; then due date; then D-10; excludes tasks with no due date and COMPLETE tasks; NFR-03 copy
+- [x] e2e API and UI: a task due in 2000 is listed; one due in 2100 isn't
 
-#### PR-05: FR-05 to FR-08 Tags core and API
+#### PR-05: FR-05 to FR-08 Tags core and API · merged ([#8](https://github.com/sheltonwlsn/taskman/pull/8))
 
 | | |
 |---|---|
@@ -295,11 +297,11 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 **Fixtures:** COMPLETE tasks are built directly, as in PR-02. The e2e happy path uses PENDING tasks only, since completing over HTTP needs PR-01.
 
 **Tests:** every FR-05 to FR-08 row of §10.3 at the wired, input and e2e-API levels, except the D-15 completion journey (PR-04) and the UI row (PR-06):
-- [ ] wired: created with the fixed id; duplicate name ignoring case is a `ConflictError` with the original unchanged; a 5,000-character name works (D-13); list in creation order, NFR-03 copy
-- [ ] wired: tagging works; case-insensitive title; COMPLETE tasks can be tagged; unknown tag or task is a `NotFoundError` with no link; tagging twice is a `ConflictError` (OQ-06)
-- [ ] wired: by-tag returns only tagged tasks, PENDING before COMPLETE, D-04 order within each group (OQ-07); unknown tag is a `NotFoundError` (OQ-08); NFR-03 copy
-- [ ] input: missing fields and unknown fields are rejected and keyed by field (`NFR-02`)
-- [ ] e2e API: `201` bare Tag, `409`, `400` (including malformed JSON); `GET /api/tags` returns `{ data }`; tagging returns `201` with the task, `404` for an unknown tag or task, `409` when repeated, `400` for a bad body, a blank title, or a body carrying `tagId`; titles with `/`, `%`, spaces, `.` and `..` can be tagged (TD-15); by-tag returns `{ data }` in relative order and `404` for an unknown tag; a query parameter on either `GET` returns `400`; `POST /api/tasks` with a `tags` field returns `400` (D-14)
+- [x] wired: created with the fixed id; duplicate name ignoring case is a `ConflictError` with the original unchanged; a 5,000-character name works (D-13); list in creation order, NFR-03 copy
+- [x] wired: tagging works; case-insensitive title; COMPLETE tasks can be tagged; unknown tag or task is a `NotFoundError` with no link; tagging twice is a `ConflictError` (OQ-06)
+- [x] wired: by-tag returns only tagged tasks, PENDING before COMPLETE, D-04 order within each group (OQ-07); unknown tag is a `NotFoundError` (OQ-08); NFR-03 copy
+- [x] input: missing fields and unknown fields are rejected and keyed by field (`NFR-02`)
+- [x] e2e API: `201` bare Tag, `409`, `400` (including malformed JSON); `GET /api/tags` returns `{ data }`; tagging returns `201` with the task, `404` for an unknown tag or task, `409` when repeated, `400` for a bad body, a blank title, or a body carrying `tagId`; titles with `/`, `%`, spaces, `.` and `..` can be tagged (TD-15); by-tag returns `{ data }` in relative order and `404` for an unknown tag; a query parameter on either `GET` returns `400`; `POST /api/tasks` with a `tags` field returns `400` (D-14)
 
 ### Wave 2: integration and tags UI (start after Wave 1 is merged and doc-synced)
 
@@ -316,7 +318,8 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `e2e/journeys.spec.ts` (new):
   - FR-03: a COMPLETE task never appears in the priority view (API and UI);
   - FR-04: completing an overdue task removes it from the overdue view;
-  - FR-08 / D-15: completing a tagged task keeps it in the tag's list, now in the COMPLETE group (API).
+  - FR-08 / D-15: completing a tagged task keeps it in the tag's list, now in the COMPLETE group (API). Tag it `@FR-08 @D-15 @D-16`.
+- Fixing one tag in `e2e/fr-05-08-tags-api.spec.ts` (drift r4 #13): the within-group order test carries `@D-16` but uses PENDING tasks only; re-tag it `@FR-08 @OQ-07`.
 - Re-tagging the Wave 0, 0b and 1 e2e tests from `@new` to `@regression`, across those e2e files only (no other edits to them). PR-06's e2e file is not re-tagged here.
 
 **Tests:**
@@ -341,7 +344,7 @@ PR-00a ([#1](https://github.com/sheltonwlsn/taskman/pull/1)), PR-00b ([#3](https
 - `src/presentation/tag/queries.ts` (new): `getTagViews`, `getTaskViewsByTag`
 - `src/presentation/tag/components/*` (new): the Tags section (input "Tag name", button "Create tag", tag list), and a client context that gives rows the tag list
 - `src/presentation/task/components/views/by-tag-view.tsx` (new, `optimisticCreate: false`): the tag picker and list. No `tag`: picker only, no message. Unknown `tag`: picker, no list and a message.
-- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's on-demand tag control (button "Tag task" reveals a select "Tag" and a button "Apply tag"; hidden on pending rows and when no tags exist; conflict and not-found messages on the row)
+- `src/presentation/task/components/task-row.tsx` and `task-list.tsx`: the row's on-demand tag control. Also (drift r4 #2): an empty filtered view must not say "No tasks yet." when tasks exist; give `TaskList` neutral text or an `emptyText` prop, and keep the empty-view assertion in `fr-03-list-by-priority.spec.ts` meaningful. (button "Tag task" reveals a select "Tag" and a button "Apply tag"; hidden on pending rows and when no tags exist; conflict and not-found messages on the row)
 - `src/app/page.tsx`: render the Tags section and the tag-list provider, inside `<Suspense>`
 - `e2e/fr-05-08-tags-ui.spec.ts` (new)
 
@@ -449,7 +452,7 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
 
 ## 7. Multi-agent execution
 
-- **Agents per wave:** Wave 0 had 3 (done). Wave 0b has 1, Wave 1 has 4, Wave 2 has 2. That's 7 more `slice-builder` runs, plus the orchestrator.
+- **Agents per wave:** Wave 0 had 3, Wave 0b had 1 and Wave 1 had 4 (all done). Wave 2 has 2, so 2 more `slice-builder` runs remain, plus the orchestrator.
 - **Brief per agent:** "Implement PR-XX from `docs/roadmap/DELIVERY-ROADMAP.md`. Defaults for undecided gates: …. When `pnpm check` and the full e2e suite pass, push `slice/pr-XX` and open a PR against `main` with `gh pr create` (no auto-merge, no reviewers)." The agent file holds everything else. The last sentence is the explicit ask that CLAUDE.md and `slice-builder` require before pushing. `git push` is an `ask` rule in `settings.json`, and `gh pr create` isn't allowlisted, so unattended slices stop at that step until the product owner approves the prompt or allows it.
 - **Isolation:** each slice in its own git worktree and branch (`slice/pr-XX`), cut from `main` after the previous wave's doc-sync.
   - Run `pnpm install --frozen-lockfile` in each new worktree.
@@ -480,3 +483,4 @@ O = owns, A = one appended entry plus the import lines it needs, blank = must no
   - §7 now delivers through GitHub PRs (product owner, Dec 4) and adds ports 3113, 3105 and 3106.
   - The orchestrator's e2e command carries `E2E_PORT=3100` (drift r2 #10).
   - Test-tag notation is explained for Vitest (drift r2 #9).
+- **v0.2.1 (Dec 4, 2026):** Wave 0b and Wave 1 merged (#5, #9, #7, #6, #8); their cards are ticked. PR-01's malformed-escape test pins the framework `500` (TECH-SPEC v0.3.1). Wave 1 slices ran as PRs stacked on the docs PR and PR-00d; the stack was retargeted to `main` as each base merged, and shared-file conflicts were resolved by keeping both entries.

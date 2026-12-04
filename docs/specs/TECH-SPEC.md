@@ -1,11 +1,11 @@
 # Tech Spec: Task and tag operations (FR-01 to FR-08)
 
-Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (now ADR-014 to ADR-022). TD-03 to TD-05 and the tag decisions TD-13 to TD-17 are still open: each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.3.3.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (ADR-014 to ADR-022). TD-03 to TD-05 and TD-13 to TD-16 are built on their recommended defaults (ADR-023 to ADR-029, pending sign-off). TD-17 is still open; the roadmap marks which PRs it gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
 | Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.4: FR-01 to FR-08, NFR-01 to NFR-04, decisions D-01 to D-17 |
-| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-022 |
+| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-029 |
 | API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8 and §14.5) |
 | Review | [`docs/reviews/tech-spec-review-v0.1.md`](../reviews/tech-spec-review-v0.1.md): independent review of v0.1 and what was done with each finding |
 | Scope | All eight operations, through both entry points (web UI and HTTP API). Tags (FR-05 to FR-08) are specified in §14. |
@@ -20,24 +20,24 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 
 ## 1. Traceability
 
-| Requirement | Spec section | Code today (after Wave 0) | Tests (see §10) |
+| Requirement | Spec section | Code today (after Wave 1) | Tests (see §10) |
 |---|---|---|---|
 | FR-01 Create | §4 | ✅ Built, including the §4 deltas (PR-00b) | ✅ |
-| FR-02 Complete | §5 | ❌ Not built | Planned |
-| FR-03 List by priority | §6 | ❌ Not built (ordering rules exist, PR-00a) | Planned |
-| FR-04 Overdue | §7 | ❌ Not built (`isOverdue` and comparators exist, PR-00a) | Planned |
-| FR-05 Create a tag | §14 | ❌ Not built | Planned |
-| FR-06 List tags | §14 | ❌ Not built | Planned |
-| FR-07 Tag a task | §14 | ❌ Not built | Planned |
-| FR-08 List tasks by tag | §14 | ❌ Not built | Planned |
-| NFR-01 Injectable time | §3.4, §7, TD-08 | ✅ Clock wired; lint bans clock reads in the core (PR-00a) | ✅ lint test; overdue tests planned |
-| NFR-02 Validation and integrity | §4, §5, §8.4, §14 | Partial (FR-01: strict input, malformed JSON) | Partial |
-| NFR-03 Encapsulation | §3.5, §14 | Repository copies ✅; use-case level planned | Partial |
-| NFR-04 Logical rigour | §3.1, §7 | Pure rules ✅ (PR-00a); applied in FR-04 | Partial |
+| FR-02 Complete | §5 | ✅ Built (PR-01) | ✅ |
+| FR-03 List by priority | §6 | ✅ Built (PR-02) | ✅; COMPLETE-exclusion e2e in PR-04 |
+| FR-04 Overdue | §7 | ✅ Built (PR-03) | ✅; "completing removes it" e2e in PR-04 |
+| FR-05 Create a tag | §14 | ✅ Core and API (PR-00d, PR-05); UI in PR-06 | ✅ core and API |
+| FR-06 List tags | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API |
+| FR-07 Tag a task | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API |
+| FR-08 List tasks by tag | §14 | ✅ Core and API (PR-05); UI in PR-06 | ✅ core and API; D-15 journey in PR-04 |
+| NFR-01 Injectable time | §3.4, §7, TD-08 | ✅ Clock wired; lint bans clock reads in the core (PR-00a) | ✅ lint test; fixed-clock overdue tests (PR-03) |
+| NFR-02 Validation and integrity | §4, §5, §8.4, §14 | ✅ Strict input on every operation; malformed JSON is `400` | ✅ |
+| NFR-03 Encapsulation | §3.5, §14 | ✅ Repository and use-case copies | ✅ |
+| NFR-04 Logical rigour | §3.1, §7 | ✅ Applied in FR-04 (PR-03) | ✅ |
 | D-08 Error handling | §8.3 | ✅ Problem Details (PR-00b) | ✅ |
 | D-09 Request context | §5 to §7, §14 (every use case takes `ctx`) | ✅ | n/a |
-| D-12 to D-17 Tags | §14 | ❌ Not built | Planned |
-| Entry points (BRIEF) | §8, §9, §14.5, §14.6 | Create, list-all, view registry, `<LocalTime>` (PR-00c) | Partial |
+| D-12 to D-17 Tags | §14 | ✅ Core and API; UI in PR-06 | ✅; D-15 journey in PR-04 |
+| Entry points (BRIEF) | §8, §9, §14.5, §14.6 | UI: create, complete, all / by priority / overdue views. API: every task and tag operation. Tags UI in PR-06. | Partial (tags UI) |
 
 ## 2. Technical decisions requiring sign-off
 
@@ -45,9 +45,9 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 |---|---|---|---|---|
 | TD-01 | How severity order is represented | Explicit `PRIORITY_RANK` record | §3.1 | Signed off (ADR-014) |
 | TD-02 | How titles are ordered for tie-breaks | Code-unit comparison of `toTaskKey` | §3.1 | Signed off (ADR-015) |
-| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 | Open |
-| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 | Open |
-| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 | Open |
+| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 | Default, built (ADR-023) |
+| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 | Default, built (ADR-024) |
+| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 | Default, built (ADR-025) |
 | TD-06 | How queries are expressed in the API | Exact query-parameter combinations, each backed by a use case | §8.2 | Signed off (ADR-016) |
 | TD-07 | Response and error format | Bare resources, collections as `{ data }`, errors as RFC 9457 Problem Details | §8.3 | Signed off (ADR-017) |
 | TD-08 | Enforcing NFR-01 | Lint ban on reading the clock in the core | §3.4 | Signed off (ADR-018) |
@@ -55,10 +55,10 @@ Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-
 | TD-10 | Data for use-case tests | Wired-use-case tests in `src/composition/`, so no lint exception | §10.2 | Signed off (ADR-020) |
 | TD-11 | Displaying local dates without mismatch or flash | Inline-script pattern from the Next.js guide | §9.3 | Signed off (ADR-021) |
 | TD-12 | Checking request media types | None: parse the body as JSON whatever the `Content-Type` | §8.4 | Signed off (ADR-022) |
-| TD-13 | Where task–tag links are stored | Link records behind the `TagRepository` port, outside Task and Tag | §14.2 | Open |
-| TD-14 | How tag ids are generated | An injected `IdGenerator` port, plus a lint ban on random ids in the core | §14.3 | Open |
-| TD-15 | How a task is tagged over HTTP | `POST /api/tags/{tagId}/tasks` with `{ title }` in the body | §14.5 | Open |
-| TD-16 | How tasks are listed by tag over HTTP | `GET /api/tags/{tagId}/tasks` | §14.5 | Open |
+| TD-13 | Where task–tag links are stored | Link records behind the `TagRepository` port, outside Task and Tag | §14.2 | Default, built (ADR-026) |
+| TD-14 | How tag ids are generated | An injected `IdGenerator` port, plus a lint ban on random ids in the core | §14.3 | Default, built (ADR-027) |
+| TD-15 | How a task is tagged over HTTP | `POST /api/tags/{tagId}/tasks` with `{ title }` in the body | §14.5 | Default, built (ADR-028) |
+| TD-16 | How tasks are listed by tag over HTTP | `GET /api/tags/{tagId}/tasks` | §14.5 | Default, built (ADR-029) |
 | TD-17 | Where tags appear in the UI | A Tags section on `/`, a `view=tag` view, and a tag control on each row | §14.6 | Open |
 
 **Product questions raised by this spec** (they affect sign-off; the brief lists who decides each):
@@ -441,6 +441,7 @@ Built in PR-00a. From the tag foundation (PR-00d, §14.7) on, `buildContainer` a
 | FR-07 blank title | input + e2e API | a blank or whitespace-only `title` returns `400`, not `404` |
 | FR-05 / NFR-02 malformed JSON | e2e API | `POST /api/tags` with malformed JSON returns `400` problem+json |
 | D-14 no tagging at creation | e2e API | `POST /api/tasks` with a `tags` field returns `400` (unknown field) |
+| TD-10 / §14.7 process-wide store upgrade | wired (composition) | a store seeded with only `tasks` gains a working `tags` and keeps its tasks (planned: cleanup PR, drift r4 #4) |
 | FR-05 to FR-08 UI / TD-17 | e2e | create a tag (duplicate shows the D-12 message); tag a task from its row; `view=tag` lists it; an unknown `tag` shows the picker, no list and a message |
 
 ## 11. Change surface, foundation change and dependencies (input to step 4)
@@ -479,7 +480,7 @@ For ownership, [`DELIVERY-ROADMAP.md` §5](../roadmap/DELIVERY-ROADMAP.md) is au
 
 | # | Risk or item | Impact | Mitigation |
 |---|---|---|---|
-| R-1 | **OQ-02 rejects past due dates at creation** | Overdue tasks can't be created through any entry point, so FR-04 can't be tested end to end without a test clock, which is ruled out. FR-01 would also need the Clock, because the rule needs "now". | Decide OQ-02 before FR-04 starts. If it's "reject", choose between (a) a seeding path in the server that only exists in test builds, which is production code purely for tests, or (b) covering FR-04 with wired-use-case tests and a fixed clock only, with no e2e. |
+| R-1 | **OQ-02 rejects past due dates at creation** | Overdue tasks can't be created through any entry point, so FR-04 can't be tested end to end without a test clock, which is ruled out. FR-01 would also need the Clock, because the rule needs "now". | FR-04 shipped (PR-03) with past dates allowed, and its e2e tests rely on them. A "reject" decision now means reworking shipped code: FR-01 and the FR-04 e2e tests. If it's "reject", choose between (a) a seeding path in the server that only exists in test builds, which is production code purely for tests, or (b) covering FR-04 with wired-use-case tests and a fixed clock only, with no e2e. |
 | R-2 | Titles that can't be addressed by URL (TD-05) | Some tasks can only be completed from the UI | OQ-04 (length) and OQ-05 (`.` and `..`); e2e tests pin the behaviour |
 | R-3 | `%2F` in a TypeScript route segment | Titles containing `/` can't be completed through the API | e2e test; catch-all segment as a fallback |
 | R-4 | OQ-01 changes `toTaskKey` | Identity and the D-04/D-10 tie-break order both change | The pinned ordering test makes the change visible. Before a database exists, a key migration is needed (note for the cut-over playbook). |
@@ -592,7 +593,7 @@ All live in `application/tag/`, take `(ctx, input)` (D-09) and parse `unknown` i
 - The tag resource is `{ id, name }`. TD-07 and TD-12 apply unchanged: bare resources, `{ data }` collections, Problem Details, bodies parsed as JSON whatever the `Content-Type`, strict bodies.
 - Both `GET`s take no query parameters. Following the TD-06 rule, any parameter returns `400`.
 - **Tagging combines a path value and a body.** `presentation/tag/http/` parses the body with a strict transport schema `{ title }` first, through `parseInput` (§8.5 pattern, like FR-02's PATCH body). Only then does it call `tagTask(ctx, { tagId, title })` with `tagId` taken from the path. A body that carries `tagId`, or any other extra field, returns `400` with `errors.tagId: ["Unknown field."]` (or that field's name). A non-object body returns `400`. The body is never spread into the use-case input, so it can't override the path.
-- `{tagId}` is an opaque value, used as Next.js hands it over, with no extra decoding. Any id that doesn't match a tag returns `404`, never `400`: since ids are opaque, the server can't tell a malformed id from an unknown one.
+- `{tagId}` is an opaque value, used as Next.js hands it over, with no extra decoding. Any non-blank id that doesn't match a tag returns `404`, never `400`: since ids are opaque, the server can't tell a malformed id from an unknown one. A blank id (for example `%20`) fails the use case's input check and returns `400` with `errors.tagId`.
 - HTTP-only parsing lives in `presentation/tag/http/`, and route files in `app/api/tags/` only delegate (§8.5 pattern). The response helpers (`json`, `collection`, `withProblemDetails`, `readJsonBody`) are **imported from `@/presentation/task/http/responses`**, not copied or moved. Nobody owns that file in Wave 1; moving it to a shared folder is a later refactor.
 
 **TD-15: How a task is tagged over HTTP**
@@ -640,6 +641,8 @@ Details for option A:
 
 ## Changelog
 
+- **v0.3.3 (Dec 4, 2026):** From drift-check r4: a blank `tagId` is a `400` (§14.5), and R-1 is restated for shipped FR-04.
+- **v0.3.2 (Dec 4, 2026):** Wave 1 doc-sync. §1 traceability shows FR-02 to FR-04 built, and FR-05 to FR-08 built through the core and API. §2 marks TD-03 to TD-05 and TD-13 to TD-16 as built on defaults (ADR-023 to ADR-029).
 - **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.
 - **v0.3 (Dec 4, 2026):** Tags, from BRIEF v0.4:
   - new §14 (FR-05 to FR-08, D-12 to D-17) with TD-13 to TD-17;
