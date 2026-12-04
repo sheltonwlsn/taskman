@@ -44,7 +44,7 @@ async function tasksByTag(request: APIRequestContext, tagId: string): Promise<{ 
 const raw = (body: string) => ({ headers: { "content-type": "application/json" }, data: Buffer.from(body) });
 
 test.describe("FR-05 to FR-08: tags API", () => {
-  test("FR-05 / D-12: create returns 201 with a bare Tag; a duplicate name ignoring case returns 409 and changes nothing", { tag: ["@FR-05", "@FR-06", "@D-12", "@new"] }, async ({ request }) => {
+  test("FR-05 / D-12: create returns 201 with a bare Tag; a duplicate name ignoring case returns 409 and changes nothing", { tag: ["@FR-05", "@FR-06", "@D-12", "@regression"] }, async ({ request }) => {
     const name = unique("Urgent");
 
     const created = await request.post("/api/tags", { data: { name: `  ${name} ` } });
@@ -62,7 +62,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     expect(matching).toEqual([tag]);
   });
 
-  test("FR-05 / NFR-02: malformed JSON, missing, blank and unknown fields return 400", { tag: ["@FR-05", "@NFR-02", "@new"] }, async ({ request }) => {
+  test("FR-05 / NFR-02: malformed JSON, missing, blank and unknown fields return 400", { tag: ["@FR-05", "@NFR-02", "@regression"] }, async ({ request }) => {
     for (const body of ['{"name": "Broken', "not json", ""]) {
       const problem = await expectProblem(await request.post("/api/tags", raw(body)), 400, "VALIDATION_ERROR");
       expect(problem.detail).toBe("Request body must be valid JSON.");
@@ -82,7 +82,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     await createTag(request, name);
   });
 
-  test("FR-06: GET /api/tags returns { data } in creation order", { tag: ["@FR-06", "@new"] }, async ({ request }) => {
+  test("FR-06: GET /api/tags returns { data } in creation order", { tag: ["@FR-06", "@regression"] }, async ({ request }) => {
     const first = await createTag(request, unique("Zeta"));
     const second = await createTag(request, unique("Alpha"));
 
@@ -95,7 +95,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     expect(ours).toEqual([first, second]);
   });
 
-  test("FR-07: tagging returns 201 with the task; 404 for an unknown tag or task; 409 when repeated", { tag: ["@FR-07", "@D-01", "@new"] }, async ({ request }) => {
+  test("FR-07: tagging returns 201 with the task; 404 for an unknown tag or task; 409 when repeated", { tag: ["@FR-07", "@D-01", "@regression"] }, async ({ request }) => {
     const title = unique("Buy milk");
     await createTask(request, title, { priority: "HIGH", dueDate: "2100-01-01T00:00:00Z" });
     const tag = await createTag(request, unique("Errands"));
@@ -119,7 +119,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     }
   });
 
-  test("FR-07 / NFR-02: a bad body, a blank title or a body carrying tagId returns 400 (TD-15)", { tag: ["@FR-07", "@NFR-02", "@TD-15", "@new"] }, async ({ request }) => {
+  test("FR-07 / NFR-02: a bad body, a blank title or a body carrying tagId returns 400 (TD-15)", { tag: ["@FR-07", "@NFR-02", "@TD-15", "@regression"] }, async ({ request }) => {
     const title = unique("Body checks");
     await createTask(request, title);
     const tag = await createTag(request, unique("Path tag"));
@@ -155,7 +155,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     expect(await tasksByTag(request, otherTag.id)).toEqual([]);
   });
 
-  test("FR-07 / TD-15: titles with /, %, spaces, and the titles . and .. can be tagged", { tag: ["@FR-07", "@TD-15", "@new"] }, async ({ request }) => {
+  test("FR-07 / TD-15: titles with /, %, spaces, and the titles . and .. can be tagged", { tag: ["@FR-07", "@TD-15", "@regression"] }, async ({ request }) => {
     const tag = await createTag(request, unique("Awkward titles"));
     const suffix = crypto.randomUUID().slice(0, 8);
     const titles = [`a/b ${suffix}`, `100% done ${suffix}`, `two  spaces ${suffix}`];
@@ -175,7 +175,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     expect((await tasksByTag(request, tag.id)).map((task) => task.title).sort()).toEqual([...titles, ".", ".."].sort());
   });
 
-  test("FR-08 / OQ-07: by-tag returns only tagged tasks in D-04 relative order; 404 for an unknown tag", { tag: ["@FR-08", "@D-16", "@new"] }, async ({ request }) => {
+  test("FR-08 / OQ-07: by-tag returns only tagged tasks in D-04 relative order; 404 for an unknown tag", { tag: ["@FR-08", "@OQ-07", "@regression"] }, async ({ request }) => {
     const tag = await createTag(request, unique("Project"));
     const suffix = crypto.randomUUID().slice(0, 8);
     const late = `late ${suffix}`;
@@ -201,7 +201,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     await expectProblem(await request.get(`/api/tags/${encodeURIComponent(unique("no-such-tag"))}/tasks`), 404, "NOT_FOUND");
   });
 
-  test("FR-06 / FR-08: any query parameter on the tag GETs returns 400 (TD-06 rule)", { tag: ["@FR-06", "@FR-08", "@NFR-02", "@new"] }, async ({ request }) => {
+  test("FR-06 / FR-08: any query parameter on the tag GETs returns 400 (TD-06 rule)", { tag: ["@FR-06", "@FR-08", "@NFR-02", "@regression"] }, async ({ request }) => {
     const tag = await createTag(request, unique("Query"));
 
     for (const query of ["sort=name", "name=Query", "x=", "status=PENDING"]) {
@@ -210,7 +210,7 @@ test.describe("FR-05 to FR-08: tags API", () => {
     }
   });
 
-  test("D-14: POST /api/tasks with a tags field returns 400 (no tagging at creation)", { tag: ["@D-14", "@FR-07", "@NFR-02", "@new"] }, async ({ request }) => {
+  test("D-14: POST /api/tasks with a tags field returns 400 (no tagging at creation)", { tag: ["@D-14", "@FR-07", "@NFR-02", "@regression"] }, async ({ request }) => {
     const tag = await createTag(request, unique("At creation"));
     const title = unique("Tagged at creation");
 

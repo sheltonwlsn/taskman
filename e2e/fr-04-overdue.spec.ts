@@ -30,7 +30,7 @@ const positions = (listed: string[], titles: string[]) =>
 const isAscending = (indexes: number[]) => indexes.every((index, i) => index >= 0 && (i === 0 || index > indexes[i - 1]));
 
 test.describe("FR-04: get overdue tasks", () => {
-  test("API: overdue=true lists a task due in 2000, not one due in 2100 or one with no due date, by severity", { tag: ["@FR-04", "@NFR-04", "@D-03", "@new"] }, async ({ request }) => {
+  test("API: overdue=true lists a task due in 2000, not one due in 2100 or one with no due date, by severity", { tag: ["@FR-04", "@NFR-04", "@D-03", "@regression"] }, async ({ request }) => {
     const low = uniqueTitle("Overdue low");
     const medium = uniqueTitle("Overdue medium");
     const high = uniqueTitle("Overdue high");
@@ -56,7 +56,7 @@ test.describe("FR-04: get overdue tasks", () => {
     expect(isAscending(positions(listed, [high, medium, low])), listed.join("\n")).toBe(true);
   });
 
-  test("UI: view=overdue shows a task due in 2000 and not one due in 2100, by severity", { tag: ["@FR-04", "@NFR-04", "@TD-09", "@new"] }, async ({ page, request }) => {
+  test("UI: view=overdue shows a task due in 2000 and not one due in 2100, by severity", { tag: ["@FR-04", "@NFR-04", "@TD-09", "@regression"] }, async ({ page, request }) => {
     const low = uniqueTitle("UI overdue low");
     const high = uniqueTitle("UI overdue high");
     const future = uniqueTitle("UI due in 2100");
