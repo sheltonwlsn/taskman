@@ -1,60 +1,70 @@
-# Tech Spec: Task operations (FR-01 to FR-04)
+# Tech Spec: Task and tag operations (FR-01 to FR-08)
 
-Dec 4, 2026 · **Status: Draft v0.2.2.** The §2 decisions and the brief's open questions are deferred to build day with the peer engineers. Until then, each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
+Dec 4, 2026 · **Status: Draft v0.3.1.** The product owner signed off TD-01, TD-02 and TD-06 to TD-12 for Wave 0 (now ADR-014 to ADR-022). TD-03 to TD-05 and the tag decisions TD-13 to TD-17 are still open: each recommended option is the working default, and the roadmap marks which PRs each decision gates. (See [Changelog](#changelog).)
 
 | | |
 |---|---|
-| Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.3: FR-01 to FR-04, NFR-01 to NFR-04, decisions D-01 to D-11 |
-| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-013 |
-| API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8) |
+| Requirements | [`docs/product/BRIEF.md`](../product/BRIEF.md) v0.4: FR-01 to FR-08, NFR-01 to NFR-04, decisions D-01 to D-17 |
+| Architecture | [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md): layers, ADR-001 to ADR-022 |
+| API contract | [`docs/specs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1, mirrors §8 and §14.5) |
 | Review | [`docs/reviews/tech-spec-review-v0.1.md`](../reviews/tech-spec-review-v0.1.md): independent review of v0.1 and what was done with each finding |
-| Scope | All four operations, through both entry points (web UI and HTTP API) |
+| Scope | All eight operations, through both entry points (web UI and HTTP API). Tags (FR-05 to FR-08) are specified in §14. |
 
 **How to read this.**
 - Every section cites the requirement IDs it satisfies.
 - Every choice that has real alternatives is a **technical decision (`TD-##`)** with options, trade-offs and a recommendation.
 - Once signed off, TDs become ADR rows in `ARCHITECTURE.md`.
-- Each FR section (§4 to §7) is written to stand on its own, so it can be handed to one implementer or agent along with §3, §8 and §11.
+- Each FR section (§4 to §7) is written to stand on its own, so it can be handed to one implementer or agent along with §3, §8 and §11. §14 does the same for the tag requirements (FR-05 to FR-08).
 
 ---
 
 ## 1. Traceability
 
-| Requirement | Spec section | Code today | Tests (see §10) |
+| Requirement | Spec section | Code today (after Wave 0) | Tests (see §10) |
 |---|---|---|---|
-| FR-01 Create | §4 | ✅ Built (step 1) | ✅ Exist; deltas in §4 |
+| FR-01 Create | §4 | ✅ Built, including the §4 deltas (PR-00b) | ✅ |
 | FR-02 Complete | §5 | ❌ Not built | Planned |
-| FR-03 List by priority | §6 | ❌ Not built | Planned |
-| FR-04 Overdue | §7 | ❌ Not built | Planned |
-| NFR-01 Injectable time | §3.4, §7, TD-08 | Clock port exists, unused | Planned |
-| NFR-02 Validation and integrity | §4, §5, §8.4 | Partial (FR-01) | Partial |
-| NFR-03 Encapsulation | §3.5 | Repository copies ✅; use-case level planned | Partial |
-| NFR-04 Logical rigour | §3.1, §7 | ❌ | Planned |
-| D-08 Error handling | §8.3 | Partial (custom envelope) | Partial |
-| D-09 Request context | §5 to §7 (every use case takes `ctx`) | ✅ | n/a |
-| Entry points (BRIEF) | §8, §9 | Create and list-all | Partial |
+| FR-03 List by priority | §6 | ❌ Not built (ordering rules exist, PR-00a) | Planned |
+| FR-04 Overdue | §7 | ❌ Not built (`isOverdue` and comparators exist, PR-00a) | Planned |
+| FR-05 Create a tag | §14 | ❌ Not built | Planned |
+| FR-06 List tags | §14 | ❌ Not built | Planned |
+| FR-07 Tag a task | §14 | ❌ Not built | Planned |
+| FR-08 List tasks by tag | §14 | ❌ Not built | Planned |
+| NFR-01 Injectable time | §3.4, §7, TD-08 | ✅ Clock wired; lint bans clock reads in the core (PR-00a) | ✅ lint test; overdue tests planned |
+| NFR-02 Validation and integrity | §4, §5, §8.4, §14 | Partial (FR-01: strict input, malformed JSON) | Partial |
+| NFR-03 Encapsulation | §3.5, §14 | Repository copies ✅; use-case level planned | Partial |
+| NFR-04 Logical rigour | §3.1, §7 | Pure rules ✅ (PR-00a); applied in FR-04 | Partial |
+| D-08 Error handling | §8.3 | ✅ Problem Details (PR-00b) | ✅ |
+| D-09 Request context | §5 to §7, §14 (every use case takes `ctx`) | ✅ | n/a |
+| D-12 to D-17 Tags | §14 | ❌ Not built | Planned |
+| Entry points (BRIEF) | §8, §9, §14.5, §14.6 | Create, list-all, view registry, `<LocalTime>` (PR-00c) | Partial |
 
 ## 2. Technical decisions requiring sign-off
 
-| ID | Decision | Recommended | Section |
-|---|---|---|---|
-| TD-01 | How severity order is represented | Explicit `PRIORITY_RANK` record | §3.1 |
-| TD-02 | How titles are ordered for tie-breaks | Code-unit comparison of `toTaskKey` | §3.1 |
-| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 |
-| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 |
-| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 |
-| TD-06 | How queries are expressed in the API | Exact query-parameter combinations, each backed by a use case | §8.2 |
-| TD-07 | Response and error format | Bare resources, collections as `{ data }`, errors as RFC 9457 Problem Details | §8.3 |
-| TD-08 | Enforcing NFR-01 | Lint ban on reading the clock in the core | §3.4 |
-| TD-09 | How the UI selects a view | URL search params on `/`, rendered on the server | §9.1 |
-| TD-10 | Data for use-case tests | Wired-use-case tests in `src/composition/`, so no lint exception | §10.2 |
-| TD-11 | Displaying local dates without mismatch or flash | Inline-script pattern from the Next.js guide | §9.3 |
-| TD-12 | Checking request media types | None: parse the body as JSON whatever the `Content-Type` | §8.4 |
+| ID | Decision | Recommended | Section | Status |
+|---|---|---|---|---|
+| TD-01 | How severity order is represented | Explicit `PRIORITY_RANK` record | §3.1 | Signed off (ADR-014) |
+| TD-02 | How titles are ordered for tie-breaks | Code-unit comparison of `toTaskKey` | §3.1 | Signed off (ADR-015) |
+| TD-03 | How "complete" updates storage | Atomic `update(title, change)` on the repository | §3.2 | Open |
+| TD-04 | Where filtering and sorting happen | In use cases, over `list()` | §3.3 | Open |
+| TD-05 | Resource identity in the API | Title as a percent-encoded path segment, with documented limits | §8.1 | Open |
+| TD-06 | How queries are expressed in the API | Exact query-parameter combinations, each backed by a use case | §8.2 | Signed off (ADR-016) |
+| TD-07 | Response and error format | Bare resources, collections as `{ data }`, errors as RFC 9457 Problem Details | §8.3 | Signed off (ADR-017) |
+| TD-08 | Enforcing NFR-01 | Lint ban on reading the clock in the core | §3.4 | Signed off (ADR-018) |
+| TD-09 | How the UI selects a view | URL search params on `/`, rendered on the server | §9.1 | Signed off (ADR-019) |
+| TD-10 | Data for use-case tests | Wired-use-case tests in `src/composition/`, so no lint exception | §10.2 | Signed off (ADR-020) |
+| TD-11 | Displaying local dates without mismatch or flash | Inline-script pattern from the Next.js guide | §9.3 | Signed off (ADR-021) |
+| TD-12 | Checking request media types | None: parse the body as JSON whatever the `Content-Type` | §8.4 | Signed off (ADR-022) |
+| TD-13 | Where task–tag links are stored | Link records behind the `TagRepository` port, outside Task and Tag | §14.2 | Open |
+| TD-14 | How tag ids are generated | An injected `IdGenerator` port, plus a lint ban on random ids in the core | §14.3 | Open |
+| TD-15 | How a task is tagged over HTTP | `POST /api/tags/{tagId}/tasks` with `{ title }` in the body | §14.5 | Open |
+| TD-16 | How tasks are listed by tag over HTTP | `GET /api/tags/{tagId}/tasks` | §14.5 | Open |
+| TD-17 | Where tags appear in the UI | A Tags section on `/`, a `view=tag` view, and a tag control on each row | §14.6 | Open |
 
 **Product questions raised by this spec** (they affect sign-off; the brief lists who decides each):
 - **OQ-02 now decides whether FR-04 can be tested end to end** (§12 R-1).
 - **OQ-04 now affects the API**: very long titles can't be completed through `PATCH` (§8.1).
-- **New:** titles that are exactly `.` or `..` can't be addressed by URL (§8.1). Proposed as a new open question, OQ-05.
+- Titles that are exactly `.` or `..` can't be addressed by URL (§8.1). This is OQ-05 in the brief.
 
 ---
 
@@ -156,7 +166,7 @@ The view-model mapping (`toTaskView`) builds fresh objects as well. NFR-03 is ve
 ## 4. FR-01 Create (built; deltas only)
 
 Behaviour is built and tested (D-01, D-05, D-06, D-07). Changes from this spec, all made in the foundation change:
-1. **Strict input.** `createTaskInput` switches from `z.object` to `z.strictObject`, so unknown fields are rejected. Today Zod silently drops them, so `POST {…, "extra": 1}` returns 201. **This is a behaviour change** (NFR-02). `parseInput` reports each unknown field under its own name, for example `errors: { "extra": ["Unknown field."] }`, instead of under `"_"`.
+1. **Strict input.** `createTaskInput` switches from `z.object` to `z.strictObject`, so unknown fields are rejected. Before Wave 0, Zod silently dropped them, so `POST {…, "extra": 1}` returned 201. **This was a behaviour change** (NFR-02), delivered in PR-00b. `parseInput` reports each unknown field under its own name, for example `errors: { "extra": ["Unknown field."] }`, instead of under `"_"`.
 2. **API response:** a bare `Task` with `201` instead of `{ data }`. Errors become Problem Details (TD-07). The existing e2e assertions are updated.
 3. **No `Location` header.** REST convention suggests one, but there's no `GET /api/tasks/{title}` (not a requirement). Pointing clients at a URL they can't GET is worse than omitting it.
 4. **UI:** the create form moves into its own component (`CreateTaskForm`), see §11. The optimistic row is only added in `view=all` (§9.2).
@@ -173,7 +183,8 @@ Behaviour is built and tested (D-01, D-05, D-06, D-07). Changes from this spec, 
 | Case | Status |
 |---|---|
 | Success | `200` with the updated Task |
-| Malformed JSON, or a malformed percent-escape in the path | `400` |
+| Malformed JSON | `400` |
+| A malformed percent-escape in the path | The framework's plain-text `500` (documented limit, §8.1) |
 | Any field other than `status` (editing is out of scope) | `400` |
 | `status` other than `COMPLETE` (reopening is out of scope) | `400` |
 | Unknown title | `404` |
@@ -248,10 +259,10 @@ Step 2 originally proposed `POST /api/tasks/complete` with `{ title }` in the bo
 | Case | What happens | Handling |
 |---|---|---|
 | Title contains `/` | Clients send `%2F`. The bundled Next.js docs show `%2F` kept inside one segment, but only for Go route handlers, not TypeScript ones. | e2e test. Fallback: a catch-all `[...title]` segment joined with `/`. |
-| Title is exactly `.` or `..` | Browsers and `fetch` treat these, even encoded as `%2e`, as relative path steps and resolve them away before sending. **Can't be addressed.** | Accepted limitation for now. Raise **OQ-05**: reject these titles at creation? The UI isn't affected, because the Server Action takes the title in its body. |
+| Title is exactly `.` or `..` | Browsers and `fetch` treat these, even encoded as `%2e`, as relative path steps and resolve them away before sending. **Can't be addressed.** | Accepted limitation for now (**OQ-05** in the brief: reject these titles at creation?). The UI isn't affected, because the Server Action takes the title in its body. |
 | Very long title | Node rejects requests whose request line and headers exceed about 16 KiB with `431`. Encoding makes non-ASCII titles 3 to 9 times longer. | Depends on **OQ-04**. A title limit of about 1,000 characters removes the risk. The UI isn't affected. |
 | Unencoded `/` (client bug) | No route matches, and Next.js returns its HTML 404 rather than a Problem body. | Accepted, and documented in openapi.yaml. |
-| Malformed percent-escape (`%E0%A4%A`) | Decoding fails | `400` Problem (`VALIDATION_ERROR`, field `title`) |
+| Malformed percent-escape (`%E0%A4%A`) | Next.js decodes the path before any route handler runs, fails, and returns its own plain-text `500` (found while building PR-01). Only a `src/proxy.ts` could intercept it. | **Accepted limitation** (product owner, Dec 4, 2026). `encodeURIComponent` never produces a malformed escape, so only a broken client hits it. No proxy is added for this case. An e2e test pins the framework `500`, so a framework change shows up. |
 
 The path segment is resolved through `toTaskKey`, so `/api/tasks/BUY%20MILK` completes "Buy milk" (D-01).
 
@@ -343,7 +354,7 @@ The layer rules allow this. Presentation may import values from `application/` a
 
 ### 9.3 TD-11: Displaying local dates without mismatch or flash (existing defect; Entry points)
 
-Today `TasksPanel` calls `toLocaleString()` while rendering. When the server and browser differ in timezone or locale, the server's HTML and the browser's first render differ, and React reports a hydration mismatch. Local runs don't show it, because Playwright and the server share one machine.
+Before Wave 0, `TasksPanel` called `toLocaleString()` while rendering (fixed in PR-00c with option B). When the server and browser differ in timezone or locale, the server's HTML and the browser's first render differ, and React reports a hydration mismatch. Local runs don't show it, because Playwright and the server share one machine.
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -359,7 +370,7 @@ Today `TasksPanel` calls `toLocaleString()` while rendering. When the server and
 ### 10.1 Conventions
 
 - **Tags:** every test carries the requirement IDs it verifies, as Playwright `tag: ['@FR-02']` or in the Vitest `describe` title (`FR-02 …`). The drift check greps for these tags.
-- **Regression vs non-regression:** tests for shipped behaviour are tagged `@regression`. A PR's new tests are tagged `@new` and become `@regression` once merged.
+- **Regression vs non-regression (E2E only):** E2E tests for shipped behaviour are tagged `@regression`. A PR's new E2E tests are tagged `@new` and become `@regression` once merged. Vitest tests carry requirement IDs only.
 - **Fixed dates in e2e:** `2000-01-01T00:00:00Z` is always overdue and `2100-01-01T00:00:00Z` never is. No test-only clock exists in production code. Exact time boundaries are unit-tested with a fixed clock. This depends on OQ-02 (§12 R-1).
 - **Shared store in e2e:** each test creates uniquely titled tasks and asserts on **their relative order** within a view, never on the whole list.
 
@@ -373,6 +384,8 @@ Use-case tests need a repository. The layer rule forbids `application/` from imp
 | B. Lint exception: `src/application/**/*.test.ts` may import the in-memory adapter | Tests sit next to the use cases | Loosens a boundary, so needs an ADR amending ADR-002. |
 | **C. Wired-use-case tests in `src/composition/*.test.ts`**, built from an exported `buildContainer({ tasks, clock })` with the real in-memory adapter and a fixed clock *(recommended)* | **No rule changes.** The adapter is already verified by the contract suite. Tests exercise the real wiring, so a mis-wired clock is caught too. | Tests live away from the use-case files. Needs one file per FR to avoid collisions (§11). |
 
+Built in PR-00a. From the tag foundation (PR-00d, §14.7) on, `buildContainer` also takes `tags` (the `TagRepository`) and `ids` (an `IdGenerator`): `buildContainer({ tasks, clock, tags, ids })`. Wired tests pass all four, using in-memory adapters, a fixed clock and a fixed id sequence.
+
 ### 10.3 Matrix
 
 | Requirement and criterion | Level | Test |
@@ -384,7 +397,7 @@ Use-case tests need a repository. The layer rule forbids `application/` from imp
 | FR-02 / D-02 already COMPLETE: rejected, no change | domain + wired use case + e2e API | `ConflictError`, then 409 |
 | FR-02 / D-01 case-insensitive lookup | wired use case | completing "BUY MILK" completes "Buy milk" |
 | FR-02 / TD-03 atomic update; identity change rejected | contract | if `change` throws, nothing is written; a key change throws a plain `Error` |
-| FR-02 / TD-05 title with `/`, `%` or spaces; malformed escape | e2e API | PATCH with an encoded title succeeds; a malformed escape returns 400 |
+| FR-02 / TD-05 title with `/`, `%` or spaces; malformed escape | e2e API | PATCH with an encoded title succeeds; a malformed escape is pinned as the framework's plain-text `500` (documented limit, §8.1) |
 | FR-02 / NFR-02 extra field, or `status` other than COMPLETE | e2e API | `400` |
 | FR-02 / D-11 PATCH with no body | e2e API | `400` problem+json; the task is unchanged |
 | FR-02 UI | e2e | Complete button flips the row; no button on COMPLETE rows |
@@ -405,10 +418,34 @@ Use-case tests need a repository. The layer rule forbids `application/` from imp
 | FR-03 / D-05 / TD-09 `view=priority` with an invalid `priority` | e2e | selector shown, no list, D-05 message |
 | NFR-02 / TD-07 malformed JSON | e2e API | `400` problem+json, not `500` |
 | Entry points / TD-11 no hydration mismatch (defect fix) | e2e | pinned timezone and locale; no hydration errors in the console |
+| FR-05 / D-12 name trimmed; blank rejected | domain | `createTag` trims; blank or whitespace-only name is a `ValidationError` on `name` |
+| FR-05 / NFR-02 input shape | input | missing `name`, unknown field: `400`, keyed by field |
+| FR-05 / D-12 stored with a generated id; duplicate name ignoring case rejected, original unchanged | wired use case + contract + e2e API | fixed `IdGenerator` gives the id; `"Urgent"` then `"  URGENT "` is a `ConflictError`, then 409; the first tag is unchanged |
+| FR-05 / D-13 long names | wired use case | a 5,000-character name is stored |
+| FR-06 creation order; copy | wired use case + contract + e2e API | `200 { data }` in creation order; mutating the result changes nothing (NFR-03) |
+| FR-07 tag a task | wired use case + e2e API | link stored; `201` returns the task |
+| FR-07 / D-01 case-insensitive title | wired use case | tagging "BUY MILK" tags "Buy milk" |
+| FR-07 / D-14 COMPLETE tasks can be tagged | wired use case | fixture COMPLETE task (built directly) is tagged |
+| FR-07 unknown tag or task: rejected, no change | wired use case + contract + e2e API | `NotFoundError`, then 404; no link stored |
+| FR-07 / OQ-06 already tagged: rejected, no change | wired use case + contract + e2e API | `ConflictError`, then 409 |
+| FR-07 / TD-15 any title works (title in the body) | e2e API | titles containing `/`, `%` and spaces, and the titles `.` and `..`, can be tagged |
+| FR-07 / NFR-02 body shape | e2e API | missing `title`, extra field, malformed JSON: `400` |
+| FR-08 / D-16 only tagged tasks; PENDING before COMPLETE | domain + wired use case | `compareByStatusPendingFirst`; fixture with untagged, PENDING and COMPLETE tasks |
+| FR-08 / OQ-07 order within a status group | wired use case | due date ascending, no due date last, then title (D-04 comparators) |
+| FR-08 / OQ-08 unknown tag | wired use case + e2e API | `NotFoundError`, then 404 |
+| FR-08 / NFR-03 copy | wired use case | mutating the result and its `Date` changes nothing |
+| FR-08 API happy path; TD-06 rule on query parameters | e2e API | relative order of unique tasks; any query parameter on the tag GETs returns `400` |
+| FR-08 / D-15 completing a tagged task keeps the link | e2e API (needs FR-02) | after `PATCH`, the task is still listed, now in the COMPLETE group |
+| TD-14 no random ids in the core | lint | calls to `crypto.randomUUID()`, `crypto.getRandomValues()` and `Math.random()`, and imports of `crypto`, `node:crypto`, `uuid` and `nanoid`, fail lint in `domain/` and `application/`; the application layer-boundary checks still fire |
+| FR-07 / TD-15 path and body combined safely | e2e API | a tagging body that carries `tagId` returns `400` with `errors.tagId`; the path's tag is the one used |
+| FR-07 blank title | input + e2e API | a blank or whitespace-only `title` returns `400`, not `404` |
+| FR-05 / NFR-02 malformed JSON | e2e API | `POST /api/tags` with malformed JSON returns `400` problem+json |
+| D-14 no tagging at creation | e2e API | `POST /api/tasks` with a `tags` field returns `400` (unknown field) |
+| FR-05 to FR-08 UI / TD-17 | e2e | create a tag (duplicate shows the D-12 message); tag a task from its row; `view=tag` lists it; an unknown `tag` shows the picker, no list and a message |
 
 ## 11. Change surface, foundation change and dependencies (input to step 4)
 
-**Foundation change: everything shared, done once, before the FRs fan out.**
+**Foundation change: everything shared, done once, before the FRs fan out.** Delivered in Wave 0 (PR-00a, PR-00b, PR-00c).
 - **Domain:** add `ordering.ts` next to `task.ts` (all comparators, `PRIORITY_RANK`, `isOverdue`). FR-02 creates `lifecycle.ts` itself, since nothing else touches it. Fix the "sort by index" comment (TD-01).
 - **API format:** TD-07 response and Problem format; `z.strictObject` and per-field unknown-key errors (§4); the `presentation/task/http/` module with query dispatch (TD-06) that returns 400 for every combination until an FR registers its branch.
 - **UI:** split `TasksPanel` into `CreateTaskForm`, `TaskList`/`TaskRow`, `ViewSelector` and `<LocalTime>` (TD-11). `app/page.tsx` reads `searchParams` (TD-09).
@@ -423,7 +460,7 @@ For ownership, [`DELIVERY-ROADMAP.md` §5](../roadmap/DELIVERY-ROADMAP.md) is au
 | `domain/task/ordering.ts` | Foundation only | None |
 | `application/task/task-repository.ts`, contract test, in-memory adapter | FR-02 | None |
 | `application/task/{complete-task,list-tasks-by-priority,get-overdue-tasks}.ts` | One FR each | None |
-| `composition/container.ts` | Each FR adds one line | Low (trivial merge) |
+| `composition/container.ts` | Each FR adds one entry plus its imports | Low (trivial merge) |
 | `composition/fr-0N-*.test.ts` | One FR each | None |
 | `presentation/task/http/query.ts` | FR-03 and FR-04 each register one branch | Low |
 | `app/api/tasks/[title]/route.ts` (new) | FR-02 | None |
@@ -436,17 +473,22 @@ For ownership, [`DELIVERY-ROADMAP.md` §5](../roadmap/DELIVERY-ROADMAP.md) is au
 - FR-02, FR-03 and FR-04 can run in parallel after the foundation change.
 - The FR-04 e2e step "completing it removes it" and the FR-03 e2e COMPLETE-exclusion check need FR-02 merged first. They go in an integration slice after all three, so the parallel PRs don't depend on each other.
 - Shared docs (`ARCHITECTURE.md`, `openapi.yaml`) are updated in a doc-sync step between waves, not by parallel slices. Concrete slicing: [`DELIVERY-ROADMAP.md`](../roadmap/DELIVERY-ROADMAP.md).
+- Tags (FR-05 to FR-08) have their own small foundation and run alongside FR-02 to FR-04: see §14.7.
 
 ## 12. Risks and open items
 
 | # | Risk or item | Impact | Mitigation |
 |---|---|---|---|
 | R-1 | **OQ-02 rejects past due dates at creation** | Overdue tasks can't be created through any entry point, so FR-04 can't be tested end to end without a test clock, which is ruled out. FR-01 would also need the Clock, because the rule needs "now". | Decide OQ-02 before FR-04 starts. If it's "reject", choose between (a) a seeding path in the server that only exists in test builds, which is production code purely for tests, or (b) covering FR-04 with wired-use-case tests and a fixed clock only, with no e2e. |
-| R-2 | Titles that can't be addressed by URL (TD-05) | Some tasks can only be completed from the UI | OQ-04 (length) and the proposed OQ-05 (`.` and `..`); e2e tests pin the behaviour |
+| R-2 | Titles that can't be addressed by URL (TD-05) | Some tasks can only be completed from the UI | OQ-04 (length) and OQ-05 (`.` and `..`); e2e tests pin the behaviour |
 | R-3 | `%2F` in a TypeScript route segment | Titles containing `/` can't be completed through the API | e2e test; catch-all segment as a fallback |
 | R-4 | OQ-01 changes `toTaskKey` | Identity and the D-04/D-10 tie-break order both change | The pinned ordering test makes the change visible. Before a database exists, a key migration is needed (note for the cut-over playbook). |
 | R-5 | OQ-03 (overdue tie-break) | Comparator change | One comparator in FR-04's sort |
 | R-6 | Full-scan queries (TD-04) | Latency at scale | Revisit trigger in §3.3 |
+| R-7 | OQ-01 changes `toTaskKey` after links exist | Links store titles, not keys, so they keep matching. Two links that become the same key under the new rule collide, the same case as R-4. | Same handling as R-4. The link contract test links case variants of one title, so a rule change shows up there. |
+| R-8 | `tagTask` checks the task, then writes the link (§14.4) | Safe only because tasks can't be deleted or renamed | Revisit if deleting or renaming tasks enters scope: move the check into one atomic repository call. |
+| R-9 | Tagging is a `POST` (TD-15) | A client retrying after a lost response gets `409` | Clients treat 409 on tagging as "already done". OQ-06 "accept" would remove it. |
+| R-10 | No limit on tag name length (D-13) | (a) Page size grows with the number of tags times name length. (b) Server Actions reject bodies over 1 MB by default (`serverActions.bodySizeLimit`), with a framework error rather than a D-08 message, while route handlers have no such limit. So a name over about 1 MB works through the API but not the UI. | (a) The row control opens on demand (§14.6), so names render once, not once per row. (b) Accepted as a documented limit while D-13 stands; not configured away. Revisit with D-13. |
 
 ## 13. Out of scope for this spec
 
@@ -456,8 +498,160 @@ The brief excludes editing, renaming, deleting, reopening, authentication and pe
 - generic filtering beyond the TD-06 combinations;
 - media-type enforcement (TD-12).
 
+For tags, the brief's exclusions (D-17) apply. This spec additionally excludes:
+- a `GET` for a single tag;
+- showing a task's tags in task lists or the task API (OQ-09 default);
+- optimistic UI for tag operations.
+
+---
+
+## 14. Tags (FR-05 to FR-08)
+
+Tags are a separate entity with their own id and name. Links between tags and tasks live outside both (D-12), so the Task keeps its four attributes and ADR-011 is untouched. Operations are limited to create, list, tag a task and list a tag's tasks (D-17). Links are permanent (D-15).
+
+### 14.1 Domain (D-12, D-16)
+
+| Addition | File | Purpose |
+|---|---|---|
+| `Tag { id, name }`, `createTag({ id, name })` | `domain/tag/tag.ts` (new) | Trims the name and rejects a blank one (`ValidationError` on `name`). Rejects a blank id, which would be a wiring bug. |
+| `toTagKey(name)` | `domain/tag/tag.ts` | Name identity for uniqueness: trim, then lowercase (D-12). Same rule as `toTaskKey` today, but a separate function: OQ-01 decides titles only. |
+| `STATUS_RANK`, `compareByStatusPendingFirst` | `domain/task/ordering.ts` | PENDING before COMPLETE (D-16). Explicit rank, the TD-01 pattern. |
+
+`createTag` throws a plain `Error` for a blank id, not a `ValidationError`. A blank id is a wiring bug (mapped to `500`), not client input, so it must not surface as `errors.id`, a field the client never sent. This is the same pattern as the identity-change error in §3.2.
+
+A link is not a domain entity: it has no rules beyond its identity. It stores the tag id and the task's **title as stored**, and is identified by `(tagId, toTaskKey(title))`. Like tasks (ADR-011), no derived key is stored. Titles never change (renaming is out of scope), so the stored title stays valid.
+
+### 14.2 TD-13: Where task–tag links are stored
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. A `tags` list on Task | One read per task | A fifth task attribute: contradicts the Task model, D-12 and ADR-011, and changes every task response |
+| B. A list of task keys on Tag | One record per tag | Tags grow without bound. Two concurrent taggings rewrite the same record, which loses an update under a database. Contradicts D-12 ("the link lives outside both"). |
+| **C. Link records `(tagId, task title)`, stored apart from tags and tasks, behind the `TagRepository` port** *(recommended)* | Task and Tag are unchanged. Maps to a join table with a composite unique key. Links only come into being through a tag (D-17), so one port, one adapter and one contract test cover them. | One port covers two kinds of record. Split it if links ever get a lifecycle of their own (for example untagging). |
+| D. A separate `TaggingRepository` port | Single-purpose ports | One more port, adapter, contract and wiring for two methods. The "tag exists" check would span two ports. That's as safe as the task check C already accepts (R-8), because tags can't be deleted either (D-17), but it's more moving parts for no gain. |
+
+Port (new, `application/tag/tag-repository.ts`):
+
+```ts
+interface TagRepository {
+  insert(tag: Tag): Promise<void>;                     // ConflictError on duplicate toTagKey(name); atomic. A duplicate id is a plain Error (programming error).
+  list(): Promise<Tag[]>;                              // creation order, copies
+  findById(id: string): Promise<Tag | null>;           // a copy, or null
+  link(tagId: string, title: string): Promise<void>;   // NotFoundError if no such tag; ConflictError if (tagId, toTaskKey(title)) is already linked; atomic
+  listLinkedTitles(tagId: string): Promise<string[]>;  // NotFoundError if no such tag; titles as stored, in link order; a new array
+}
+```
+
+Contract cases:
+- `insert` rejects a name that matches an existing one ignoring case and whitespace, and the stored tag is unchanged.
+- `insert` with an id that already exists throws a plain `Error` and changes nothing. A test id sequence that repeats can't silently overwrite a tag.
+- `list` keeps creation order and returns copies.
+- `findById` returns a copy, or `null` for an unknown id.
+- `link` on an unknown tag raises `NotFoundError` and stores nothing.
+- Linking `"Buy milk"` and then `"  BUY MILK "` to the same tag raises `ConflictError`: identity goes through `toTaskKey`.
+- `listLinkedTitles` raises `NotFoundError` for an unknown tag. It returns titles as stored, in link order, as a new array; changing it changes nothing.
+
+The adapter stores the title it's given and compares through `toTaskKey`, as `InMemoryTaskRepository` does. It doesn't check that the task exists; the use case does (§14.4).
+
+### 14.3 TD-14: How tag ids are generated (NFR-01 by analogy)
+
+| Option | Pros | Cons |
+|---|---|---|
+| A. `crypto.randomUUID()` in the use case | No new code | Non-deterministic. Tests can still read the id that comes back, but can't state the expected id up front, so fixtures and assertions get clumsier. |
+| **B. An `IdGenerator` port (`next(): string`) in `application/shared/ports.ts`. `infrastructure/system/random-id-generator.ts` uses `crypto.randomUUID()`. Tests pass a fixed sequence. Lint closes the obvious bypasses in the core (below).** *(recommended)* | Deterministic, readable tests. Mirrors the `Clock` and TD-08. Cheap. | One more port. Lint can't see randomness hidden inside an allowed dependency. |
+
+**The TD-14 lint rules**, for `domain/**` and `application/**`:
+- `no-restricted-syntax` bans calls to `crypto.randomUUID()`, `crypto.getRandomValues()` and `Math.random()`. These selectors are added to the existing TD-08 block.
+- `no-restricted-imports` bans `crypto`, `node:crypto`, `uuid` and `nanoid`. The domain already bans every package. For `application/`, these patterns must be **added to the existing boundary rule's patterns**. A second `no-restricted-imports` entry for the same files would replace the boundary rule (flat config doesn't merge rule options), silently dropping the layer checks.
+| C. Derive the id from the name (a slug) | No generator | That's the name as identity, which the product owner rejected (D-12). Two names that differ only in case would collide. Breaks if renaming is ever added. |
+
+Ids are opaque strings (UUIDs from the system generator). Clients must not parse them. UUIDs are URL-safe, so tag ids in paths have none of TD-05's limits.
+
+### 14.4 Use cases (one per file, ADR-013; TD-04 applies)
+
+All live in `application/tag/`, take `(ctx, input)` (D-09) and parse `unknown` input with a strict schema (unknown fields rejected).
+
+| Use case | Deps | Input | Behaviour | Errors |
+|---|---|---|---|---|
+| `makeCreateTag` | `tags`, `ids` | `{ name }` | `createTag({ id: ids.next(), name })`, then `tags.insert`. Returns the tag. | `ValidationError` (missing or blank name, unknown field); `ConflictError` (D-12) |
+| `makeListTags` | `tags` | – | `tags.list()`, as a new array | – |
+| `makeTagTask` | `tags`, `tasks` | `{ tagId, title }`. Both must be non-blank once trimmed; a blank one is a `ValidationError` (`400`), as for FR-02's title (§5). | 1. `tags.findById` (else `NotFoundError`). 2. Find the task in `tasks.list()` by `toTaskKey` (else `NotFoundError`). 3. `tags.link(tagId, task.title)`. Returns the task. | `ValidationError`; `NotFoundError` (tag or task); `ConflictError` (OQ-06) |
+| `makeListTasksByTag` | `tags`, `tasks` | `{ tagId }` | `tags.listLinkedTitles(tagId)`, mapped through `toTaskKey` into a set, then keep the tasks from `tasks.list()` whose `toTaskKey(title)` is in that set. Sort: `compareByStatusPendingFirst`, then `compareByDueDateNullsLast`, then `compareByTitleKey` (D-16, OQ-07). Returns a new array (NFR-03). | `ValidationError`; `NotFoundError` (OQ-08) |
+
+`makeTagTask` checks the task, then writes the link, across two ports. That's safe because tasks can never be deleted or renamed (BRIEF out of scope): a task that exists at the check still exists at the write (R-8). The duplicate-link check is atomic inside `link`.
+
+### 14.5 HTTP API (TD-15, TD-16)
+
+| Method | Path | Body | Success | Errors | Requirement |
+|---|---|---|---|---|---|
+| `GET` | `/api/tags` | – | `200 { data: Tag[] }` (creation order) | `400` | FR-06 |
+| `POST` | `/api/tags` | `{ name }` | `201 Tag` | `400`, `409` | FR-05 |
+| `POST` | `/api/tags/{tagId}/tasks` | `{ title }` | `201 Task` (the tagged task) | `400`, `404`, `409` | FR-07 |
+| `GET` | `/api/tags/{tagId}/tasks` | – | `200 { data: Task[] }` (D-16 order) | `400`, `404` | FR-08 |
+
+- The tag resource is `{ id, name }`. TD-07 and TD-12 apply unchanged: bare resources, `{ data }` collections, Problem Details, bodies parsed as JSON whatever the `Content-Type`, strict bodies.
+- Both `GET`s take no query parameters. Following the TD-06 rule, any parameter returns `400`.
+- **Tagging combines a path value and a body.** `presentation/tag/http/` parses the body with a strict transport schema `{ title }` first, through `parseInput` (§8.5 pattern, like FR-02's PATCH body). Only then does it call `tagTask(ctx, { tagId, title })` with `tagId` taken from the path. A body that carries `tagId`, or any other extra field, returns `400` with `errors.tagId: ["Unknown field."]` (or that field's name). A non-object body returns `400`. The body is never spread into the use-case input, so it can't override the path.
+- `{tagId}` is an opaque value, used as Next.js hands it over, with no extra decoding. Any id that doesn't match a tag returns `404`, never `400`: since ids are opaque, the server can't tell a malformed id from an unknown one.
+- HTTP-only parsing lives in `presentation/tag/http/`, and route files in `app/api/tags/` only delegate (§8.5 pattern). The response helpers (`json`, `collection`, `withProblemDetails`, `readJsonBody`) are **imported from `@/presentation/task/http/responses`**, not copied or moved. Nobody owns that file in Wave 1; moving it to a shared folder is a later refactor.
+
+**TD-15: How a task is tagged over HTTP**
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. `POST /api/tags/{tagId}/tasks` with `{ "title": … }`** *(recommended)* | The title is in the body, so **every** title works, including `.`, `..`, `/` and very long ones (none of TD-05's limits). Tag ids are URL-safe. Adds a member to the tag's task collection, the same resource as TD-16. A new route folder, apart from FR-02's `[title]` route. | `POST` isn't idempotent: a retry after a lost response gets `409` (R-9). |
+| B. `PUT /api/tasks/{title}/tags/{tagId}` | Idempotent | The title is in the path, so TD-05's limits apply. It nests inside FR-02's `[title]` route folder. It reads like editing a task, which is out of scope. |
+| C. `POST /api/taggings` with `{ tagId, title }` | Simple | A top-level resource with no `GET`; RPC in REST clothing |
+
+**TD-16: How tasks are listed by tag over HTTP**
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. `GET /api/tags/{tagId}/tasks`** *(recommended)* | The same resource as tagging. `404` for an unknown tag is natural on a path resource (OQ-08). Adds nothing to the shared `http/query.ts` dispatch table that FR-03 and FR-04 append to in the same wave. | A second place that lists tasks, beside `GET /api/tasks` |
+| B. `GET /api/tasks?tag={tagId}` as a TD-06 combination | Every task query in one place | `404` for a filter value is unusual (most APIs return an empty list). One more append to a shared file in Wave 1. |
+
+### 14.6 UI (TD-17)
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Everything on `/`.** A "Tags" section with a create form and the tag list; a `tag` view in the TD-09 registry (`/?view=tag&tag={id}`); a tag control on each task row. *(recommended)* | One page, like every other operation. The view mirrors the API (TD-09). No new routes or layouts. | The page grows a second section. |
+| B. A separate `/tags` page | Clear separation | Another route and layout for two small forms; tagging still needs the row control on `/` |
+| C. Tags through the API only | Nothing to build | The brief requires both entry points |
+
+Details for option A:
+- **Create:** a form with an input labelled "Tag name" and a button "Create tag". Field errors are linked with `aria-describedby` (§9.2). No optimistic row (§13).
+- **List:** each tag links to `/?view=tag&tag={id}`.
+- **Tag view** (`components/views/by-tag-view.tsx`, registered with `optimisticCreate: false`): the view component itself renders a tag picker; the shared view selector only gains a link to `?view=tag`. With no `tag` given, it shows the picker and nothing else, with no message. With an unknown `tag`, it shows the picker, no list and a message. This is the forgiving rule of §9.1.
+- **Row control, opened on demand.** Each row has a button "Tag task". Clicking it reveals, for that row only, a select labelled "Tag" and a button "Apply tag". A conflict or not-found result shows its message on that row.
+  - The control is hidden on pending (optimistic) rows, and when no tags exist.
+  - Opening on demand means tag names are rendered once, not once per row (R-10). The closed control also adds no text that existing tests match rows on (`filter({ hasText: title })`).
+- **Accessible names are pinned:** "Tag name", "Create tag", "Tag task", "Tag" and "Apply tag". None contains "Title", "Priority" or "Add task", which existing tests locate without `exact`. New tests use `exact: true`. These names join the PR-00c contract to preserve.
+- **Wiring:** Server Actions `createTagAction` and `tagTaskAction` live in `presentation/tag/actions.ts`, and reads in `presentation/tag/queries.ts`. After a write, `refresh()` re-renders the current view, so a newly tagged task appears in an open tag view.
+- **Rows don't show their tags** (OQ-09 default).
+
+### 14.7 Delivery shape (input to the roadmap)
+
+- **Tag foundation, before Wave 1** (PR-00d): `domain/tag/tag.ts`, `STATUS_RANK` and its comparator, the `IdGenerator` port, its system adapter and lint rules (TD-14), the `TagRepository` port, in-memory adapter and contract (TD-13), and `buildContainer({ tasks, clock, tags, ids })`.
+  - The process-wide store (`globalThis.__taskManagerRepos`) must add a missing `tags` member to an existing object, rather than only creating the object when absent. Otherwise a `pnpm dev` session started before PR-00d keeps a store without `tags` after a hot reload.
+  - **Why it can't run inside Wave 1:** the container's deps type is a hotspot. Changing it while FR-02 to FR-04 write wired tests against `buildContainer({ tasks, clock })` would break their tests at merge.
+- **Tag core and API, in Wave 1** alongside FR-02 to FR-04: the four use cases, wired tests, the `/api/tags` routes and API e2e. Its only shared-file change is appended entries in `container.ts`.
+- **Tags UI, in Wave 2:** it needs `task-row.tsx`, which FR-02 owns in Wave 1, and appends to `views.ts`.
+- **Cross-feature:** "completing a tagged task keeps it, in the COMPLETE group" needs FR-02, so it goes in the integration slice.
+
 ## Changelog
 
+- **v0.3.1 (Dec 4, 2026):** A malformed percent-escape in `/api/tasks/{title}` is a documented limit, not a `400`. Next.js fails before the route handler runs and returns a plain-text `500` (§5, §8.1, §10.3). Found by PR-01; decided by the product owner.
+- **v0.3 (Dec 4, 2026):** Tags, from BRIEF v0.4:
+  - new §14 (FR-05 to FR-08, D-12 to D-17) with TD-13 to TD-17;
+  - §10.3 matrix rows, §11 note, risks R-7 to R-10, §13 exclusions;
+  - fixes from the spec review of the tags section: a strict `{ title }` transport schema for tagging; links store titles (ADR-011); a complete link contract; full TD-14 lint rules; pinned accessible names and an on-demand row control; R-10.
+
+  Also: OQ-05 is cited as a brief question, `@new` and `@regression` are E2E-only, and the pre-Wave-0 "today" text is in the past tense (drift r3).
+
+  Wave 0 status:
+  - TD-01, TD-02 and TD-06 to TD-12 are marked signed off (ADR-014 to ADR-022);
+  - §1 traceability reflects the merged Wave 0;
+  - §10.2 notes the extended `buildContainer` deps.
 - **v0.2.2 (Dec 4, 2026):** Traced D-11 (brief v0.3): cited in §8 and TD-05, new §10.3 row for a PATCH with no body. The header cites ADR-013 (one use case per file).
 - **v0.2.1 (Dec 4, 2026):** Adjustments from roadmap slicing for parallel safety:
   - §6 fixtures build COMPLETE tasks directly;

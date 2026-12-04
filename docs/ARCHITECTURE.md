@@ -46,7 +46,7 @@ The codebase is a pragmatic Clean Architecture. **Dependencies only point inward
 | `domain/` | nothing but itself | everything else, **including any npm package** (lint: only relative and `@/domain/` imports pass) | Yes. Pure TypeScript. |
 | `application/` | `domain/`, framework-agnostic libs (`zod`) | infrastructure, composition, presentation, app, Next/React | Yes |
 | `infrastructure/` | `application/`, `domain/`, Node built-ins, drivers | composition, presentation, app, Next/React | Yes |
-| `composition/` | all of the above | presentation, app | Yes (it has no Next imports) |
+| `composition/` | all of the above | presentation, app, Next/React | Yes (lint bans Next and React imports) |
 | `presentation/`, `app/` | `composition/`, `application/`, `domain/` (types and values, e.g. error guards, `PRIORITIES`, `parseInput`) | `infrastructure/` | No. This is where Next.js lives. |
 
 **Enforcement:** `no-restricted-imports` rules in [`eslint.config.mjs`](../eslint.config.mjs) fail `pnpm lint` on any import that crosses a boundary the wrong way. They cover `@/` aliases, relative `../../` paths and type-only imports. If a rule blocks you, the design is telling you something: add a port; don't loosen the rule.
@@ -57,43 +57,51 @@ The codebase is a pragmatic Clean Architecture. **Dependencies only point inward
 src/
   domain/
     shared/errors.ts                 DomainError, ValidationError, NotFoundError, ConflictError + is* guards
-    task/task.ts                     Task (4 attributes), PRIORITIES (severity order), createTask(), toTaskKey()
+    task/task.ts                     Task (4 attributes), PRIORITIES (allowed values; display order only), createTask(), toTaskKey()
+    task/ordering.ts                 PRIORITY_RANK, comparators, isOverdue (pure rules: NFR-04, D-03, D-04, D-10)
   application/
     shared/ports.ts                  Clock (the only source of "now", NFR-01)
     shared/request-context.ts        Actor + RequestContext (the auth seam)
-    shared/parse-input.ts            Zod -> ValidationError at the boundary
+    shared/parse-input.ts            Zod -> ValidationError at the boundary; unknown fields keyed by name
     task/task-repository.ts          TaskRepository port (insert, list)
-    task/create-task.ts              FR-01 use case + input schema (D-05, D-06)
+    task/create-task.ts              FR-01 use case + strict input schema (D-05, D-06)
     task/list-tasks.ts               list-all, for the UI entry point (not a product requirement)
   infrastructure/
     persistence/task-repository.contract.ts      behaviour every adapter must pass
     persistence/in-memory/in-memory-task-repository.ts
-    system/system-clock.ts           Clock implementation (not wired yet; PR-00a wires it)
+    system/system-clock.ts           Clock implementation, wired by the container
   composition/
-    container.ts                     the ONLY file that picks implementations
+    container.ts                     the ONLY file that picks implementations; buildContainer(deps) for wired tests
+    lint-rules.test.ts               proves the TD-08 lint rule and the composition/ framework ban
   presentation/
     shared/request-context.ts        getRequestContext(): one fixed local actor today
-    shared/errors.ts                 core errors -> ActionResult / HTTP status
+    shared/errors.ts                 core errors -> ActionResult / Problem Details / HTTP status
     task/task-view.ts                TaskView (JSON-safe view model)
     task/queries.ts                  reads for Server Components
     task/actions.ts                  Server Actions (writes)
-    task/components/                 TasksSection (server), TasksPanel (client)
+    task/http/query.ts               TD-06 dispatch table for GET /api/tasks
+    task/http/responses.ts           json, collection, problem, withProblemDetails, readJsonBody (TD-07, TD-12)
+    task/components/                 TasksSection (server: resolves the view), CreateTaskForm + PendingTasksProvider,
+                                     TaskList, TaskRow, ViewSelector, LocalTime (TD-11), views.ts registry (TD-09),
+                                     views/all-view.tsx
   app/
-    page.tsx, layout.tsx             thin: compose presentation components
-    api/tasks/route.ts               HTTP adapter over the same use cases
-e2e/                                 Playwright user-journey tests
+    page.tsx, layout.tsx             thin: compose presentation components; page passes searchParams down
+    api/tasks/route.ts               HTTP adapter over the same use cases; delegates to presentation/task/http
+e2e/                                 Playwright user-journey tests (fr-01-create, api-conventions, entry-points)
 docs/ARCHITECTURE.md                 this file
 ```
 
 ## How a request flows
 
-**Read** (rendering `/`):
-`app/page.tsx` → `<Suspense>` → `TasksSection` → `presentation/task/queries.getTaskViews()` → `connection()` → `getRequestContext()` → `container.listTasks(ctx)` → `TaskRepository.list()` → `toTaskView()` → `TasksPanel` (client).
+**Read** (rendering `/?view=…`):
+`app/page.tsx` passes the `searchParams` promise → `<Suspense>` → `TasksSection` awaits it → `resolveView(view)` (an unknown, missing or repeated `view` falls back to `all`, TD-09) → the view's Server Component (`views/all-view.tsx`) → `presentation/task/queries.getTaskViews()` → `connection()` → `getRequestContext()` → `container.listTasks(ctx)` → `TaskRepository.list()` → `toTaskView()` → `TaskList` / `TaskRow` (client). Due dates render through `<LocalTime>`, whose inline script shows browser-local time before first paint (TD-11).
 
 **Write** (adding a task in the UI):
-`TasksPanel` adds an optimistic row (`useOptimistic`) → `createTaskAction(input)` → `container.createTask(ctx, input)` → `parseInput` (shape: priority enum, ISO 8601 due date) → `createTask()` (invariants: title trimmed and non-empty, status PENDING) → `repo.insert()` (atomic uniqueness by `toTaskKey`; `ConflictError` on duplicate) → `refresh()` → returns `ActionResult<TaskView>`.
+`CreateTaskForm` adds an optimistic row through `PendingTasksProvider` (`useOptimistic`; only when the view allows it, which today is `all`, §9.2) → `createTaskAction(input)` → `container.createTask(ctx, input)` → `parseInput` (strict shape: priority enum, ISO 8601 due date, unknown fields rejected) → `createTask()` (invariants: title trimmed and non-empty, status PENDING) → `repo.insert()` (atomic uniqueness by `toTaskKey`; `ConflictError` on duplicate) → `refresh()` → returns `ActionResult<TaskView>`.
 
-**Write** (over HTTP): `POST /api/tasks` → the same `container.createTask(ctx, body)` → `201` / `400` / `409` / `500`.
+**HTTP:** route handlers wrap their work in `withProblemDetails`, so anything thrown becomes a Problem response.
+- `POST /api/tasks` → `readJsonBody` (malformed JSON is a `400`, whatever the `Content-Type`, TD-12) → the same `container.createTask(ctx, body)` → `201` bare Task, or `400` / `409` / `500` Problem.
+- `GET /api/tasks` → `queryTasks(searchParams)`, which matches the exact parameter combination in the TD-06 dispatch table (only `{}` today) → `200 { data }`, or `400` listing the supported combinations.
 
 ## Core mechanisms
 
@@ -112,11 +120,13 @@ docs/ARCHITECTURE.md                 this file
 Both kinds of failure surface as one `ValidationError` with `fieldErrors`, so adapters handle exactly one shape.
 
 ### Error model
-Core code throws `DomainError` subclasses that carry a stable `code`. `presentation/shared/errors.ts` maps them:
+Core code throws `DomainError` subclasses that carry a stable `code`. `presentation/shared/errors.ts` maps them, once, into both shapes:
+- **Server Actions** get `ActionResult`: `{ ok: false, error: { code, message, fieldErrors? } }`.
+- **The HTTP API** gets RFC 9457 Problem Details (`application/problem+json`, TD-07): `{ type: "about:blank", title, status, detail, code, errors? }`. `errors` holds per-field messages and is omitted when there are none.
 
 | Error | `code` | HTTP | UI |
 |---|---|---|---|
-| `ValidationError` | `VALIDATION_ERROR` | 400 | field message |
+| `ValidationError` | `VALIDATION_ERROR` | 400 | field message. Unknown fields are reported under their own name ("Unknown field."); malformed JSON has detail "Request body must be valid JSON." and no `errors`. |
 | `NotFoundError` | `NOT_FOUND` | 404 | message |
 | `ConflictError` | `CONFLICT` | 409 | message (duplicate title; already complete, from FR-02) |
 | anything else | `INTERNAL_ERROR` | 500 | generic message, details logged server-side only |
@@ -158,7 +168,8 @@ Few tests, each one able to catch a real regression. No tests written just for c
 | Domain unit | `src/domain/**/*.test.ts` | Invariants and edge cases (blank title, trimming, invalid date, identity rule) | Vitest |
 | Input boundary | `src/application/**/*.test.ts` | Parsing edge cases that are classic bugs (timezone offsets, date-only values, priority casing) | Vitest |
 | Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order. A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
-| Wired use case (planned, TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer({ tasks, clock })` with the in-memory adapter and a fixed clock | Vitest |
+| Wired use case (TD-10; first tests arrive in Wave 1) | `src/composition/*.test.ts` | Use cases built through `buildContainer(deps)` with the in-memory adapters, a fixed clock (and, from the tag foundation on, a fixed id sequence) | Vitest |
+| Lint rules | `src/composition/lint-rules.test.ts` | Lints planted source with the project config to prove a rule fires (TD-08 clock ban, composition framework ban) | Vitest + ESLint API |
 | User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity | Playwright |
 
 Which criterion is tested at which level is set per requirement in [`TECH-SPEC.md` §10](specs/TECH-SPEC.md). E2E tests are tagged `@regression` (shipped behaviour) or `@new` (this PR), so CI can run them separately. Every test names its requirement IDs (see `CLAUDE.md`).
@@ -191,11 +202,11 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 - **Data is lost on restart.** Storage is process memory.
 - **Single instance only.** Two replicas would each have their own data. Move to a real store before scaling out.
 - **No auth, no ownership.** Anyone who can reach the server is `local-user`, and all tasks are shared.
-- **Partially built.** The Task model and FR-01 (create) are in place. FR-02 (complete), FR-03 (list by priority) and FR-04 (overdue) are not built yet; the delivery roadmap schedules them.
+- **Partially built.** The Task model, FR-01 (create) and the Wave 0 foundation (ordering rules, Problem Details, query dispatch, view registry, `<LocalTime>`) are in place. FR-02 (complete), FR-03 (list by priority), FR-04 (overdue) and tags (FR-05 to FR-08) are not built yet; the delivery roadmap schedules them.
 - **Provisional rules** are coded in one place each, pending the brief's open questions:
   - title identity (OQ-01, in `toTaskKey`)
   - past due dates allowed at creation (OQ-02)
-  - overdue tie-break (OQ-03, not built yet)
+  - overdue tie-break (OQ-03, in `compareByTitleKey`; applied when FR-04 is built)
   - no title length limit (OQ-04)
 
 ## Decision log
@@ -210,14 +221,23 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 | ADR-006 | 2026-12-03 | Zod in the application layer only; domain has zero dependencies | Zod is framework-agnostic; the domain should be copyable anywhere | — |
 | ADR-007 | 2026-12-03 | Tailwind only, no component library; optimistic UI via React `useOptimistic` | Keep the UI simple and dependency-light | Design system needs emerge |
 | ADR-008 | 2026-12-03 | Process-wide state lives in `globalThis` (data only); error detection uses `Symbol.for` brands, not `instanceof` | Next bundles routes separately. A shared container caused API validation errors to return 500 (caught by the E2E regression test). | Moving to a real DB (the shared state becomes a connection pool) |
-| ADR-009 | 2026-12-03 | Testing: domain unit + adapter contract (Vitest) and user-journey E2E against a prod build (Playwright) | Few high-signal tests; the contract test protects the storage swap | Spec defines regression / non-regression suites |
+| ADR-009 | 2026-12-03 (amended 2026-12-04) | Testing: domain unit + adapter contract (Vitest) and user-journey E2E against a prod build (Playwright). Amended: TECH-SPEC §10 adds input-boundary tests, wired-use-case tests (ADR-020) and lint-rule tests, and tags E2E tests `@new` / `@regression`. | Few high-signal tests; the contract test protects the storage swap | The test levels change again |
 | ADR-010 | 2026-12-03 | pnpm; run locally for now; Docker is the preferred deploy target later | No deploy needed yet; avoid Vercel-only features so Docker stays easy | First shared environment is needed |
 | ADR-011 | 2026-12-03 | Title is the identity. All comparisons go through one pure domain function, `toTaskKey()`. The repository enforces uniqueness atomically in `insert` and raises `ConflictError` (409). No surrogate id, no stored key. | Matches the brief exactly (4 attributes). One place to change when OQ-01 is decided. Atomic insert avoids check-then-write races under a real DB. | OQ-01 decided, or renaming enters scope (a rename would need a surrogate id) |
 | ADR-012 | 2026-12-03 | Due dates are absolute instants: ISO 8601 with an explicit offset at the boundary (D-06), `Date` in the core, ISO UTC strings in view models. The UI converts the browser's local time to an instant before sending. | Avoids "midnight in which timezone?" bugs in overdue logic | Date-only due dates become a requirement |
-| ADR-013 | 2026-12-04 | Application operations are **one factory use case per file** (`make<Verb><Noun>`), not a single `TaskService`. New abstractions are added only when they clarify a boundary or serve a real caller. | The product owner's CLAUDE.md allows a single service. But FR-02, FR-03 and FR-04 are built as parallel slices (roadmap), and one service file would be a file all three edit at once, so separate files keep them independent. Each use case also gets exactly the ports it needs. | If operations start sharing a lot of private logic (move it into domain functions first), or parallel delivery stops |
+| ADR-013 | 2026-12-04 | Application operations are **one factory use case per file** (`make<Verb><Noun>`), not a single `TaskService`. New abstractions are added only when they clarify a boundary or serve a real caller. | The product owner's original CLAUDE.md allowed a single service; the merged CLAUDE.md adopts this ADR. FR-02, FR-03 and FR-04 are built as parallel slices (roadmap), and one service file would be a file all three edit at once, so separate files keep them independent. Each use case also gets exactly the ports it needs. | If operations start sharing a lot of private logic (move it into domain functions first), or parallel delivery stops |
+| ADR-014 | 2026-12-04 | **TD-01:** severity is an explicit `PRIORITY_RANK: Record<Priority, number>` in `domain/task/ordering.ts`, never the index in `PRIORITIES` or alphabetical order. Signed off by the product owner. | Reads like the requirement (NFR-04); TypeScript forces every priority to have a rank | A priority value is added |
+| ADR-015 | 2026-12-04 | **TD-02:** title tie-breaks compare `toTaskKey` by UTF-16 code unit (`compareByTitleKey`), never `localeCompare`. A test pins the current order. Signed off by the product owner. | Deterministic on every machine; matches identity | OQ-01 changes `toTaskKey`, or sorting moves into a database (TD-04) |
+| ADR-016 | 2026-12-04 | **TD-06:** `GET /api/tasks` supports exact query-parameter combinations, each backed by one use case, through the dispatch table in `presentation/task/http/query.ts`. Anything else is a `400` listing the supported combinations. Signed off by the product owner. | Honest semantics, no path collisions with task titles | Generic filtering becomes a requirement |
+| ADR-017 | 2026-12-04 | **TD-07:** single resources are returned bare, collections as `{ data: [...] }`, errors as RFC 9457 Problem Details with `code` and `errors` extensions. Signed off by the product owner. | Standard error format; room for pagination metadata later | Pagination is added (add members beside `data`) |
+| ADR-018 | 2026-12-04 | **TD-08:** ESLint `no-restricted-syntax` bans `Date.now()`, `Date()`, `new Date()` with no arguments and `performance.now()` in `domain/` and `application/`; `lint-rules.test.ts` proves it. Signed off by the product owner. | NFR-01 is a common AI mistake; lint catches what review misses | A clock read hides in a dependency, or a new time API appears |
+| ADR-019 | 2026-12-04 | **TD-09:** the UI selects a view with URL search params on `/`. The server resolves `view` through the `views.ts` registry and renders that view's Server Component; unknown values fall back to `all`. Signed off by the product owner. | Shareable URLs; no rules duplicated in the browser (ADR-002) | View switching needs to be instant |
+| ADR-020 | 2026-12-04 | **TD-10:** use-case tests are wired tests in `src/composition/*.test.ts`, built with the exported `buildContainer(deps)`, in-memory adapters and fixed ports. No lint exception for `application/` tests. Signed off by the product owner. | Keeps ADR-002 intact; exercises real wiring | Wired tests get slow, or a second adapter needs the same tests |
+| ADR-021 | 2026-12-04 | **TD-11:** dates render through `<LocalTime>`: `<time dateTime>` with `suppressHydrationWarning`, plus an inline script that rewrites the text to browser-local time before first paint. Signed off by the product owner. | No hydration mismatch and no flash (the Next.js-documented pattern) | A Content Security Policy is added (the script needs a nonce) |
+| ADR-022 | 2026-12-04 | **TD-12:** no media-type check. POST and PATCH bodies are parsed as JSON whatever the `Content-Type`; malformed JSON is a `400`, never a `500`. Signed off by the product owner. | Simple and consistent; nothing in the brief asks for `415` | Clients need strict HTTP semantics |
 
 ## Open questions
 
-Product open questions live in [`BRIEF.md`](product/BRIEF.md#open-questions) (OQ-01 to OQ-05). Technical ones:
+Product open questions live in [`BRIEF.md`](product/BRIEF.md#open-questions) (OQ-01 to OQ-09). Technical ones:
 
 - Pagination strategy once lists grow. Cursor-based is recommended; the repository port would need to change.
