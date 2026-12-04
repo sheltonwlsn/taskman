@@ -7,6 +7,10 @@ import { InMemoryTagRepository } from "@/infrastructure/persistence/in-memory/in
 import { InMemoryTaskRepository } from "@/infrastructure/persistence/in-memory/in-memory-task-repository";
 import { randomIdGenerator } from "@/infrastructure/system/random-id-generator";
 import { systemClock } from "@/infrastructure/system/system-clock";
+import { makeCreateTag } from "@/application/tag/create-tag";
+import { makeListTags } from "@/application/tag/list-tags";
+import { makeTagTask } from "@/application/tag/tag-task";
+import { makeListTasksByTag } from "@/application/tag/list-tasks-by-tag";
 
 /**
  * Composition root: the ONLY place that knows which adapter backs which port.
@@ -48,6 +52,10 @@ export function buildContainer(deps: ContainerDeps) {
   return {
     createTask: makeCreateTask(deps),
     listTasks: makeListTasks(deps),
+    createTag: makeCreateTag(deps),
+    listTags: makeListTags(deps),
+    tagTask: makeTagTask(deps),
+    listTasksByTag: makeListTasksByTag(deps),
   };
 }
 
