@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { allView } from "./views/all-view";
 import { priorityView } from "./views/priority-view";
 import { overdueView } from "./views/overdue-view";
+import { byTagView } from "./views/by-tag-view";
 
 /** The page's URL search params, as Next.js passes them (TD-09). */
 export type ViewSearchParams = Record<string, string | string[] | undefined>;
@@ -27,6 +28,7 @@ export const TASK_VIEWS: readonly TaskViewEntry[] = [
   allView,
   priorityView,
   overdueView,
+  byTagView,
 ];
 
 /** An unknown, missing or repeated `view` shows all tasks (§9.1: the UI is forgiving). */

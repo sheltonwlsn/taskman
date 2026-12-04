@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useOptimistic, useState, useTransition } from "react";
+import { TagTaskControl } from "../../tag/components/tag-task-control";
 import { completeTaskAction } from "../actions";
 import type { TaskView } from "../task-view";
 import { LocalTime } from "./local-time";
@@ -15,6 +16,9 @@ export type DisplayTask = TaskView & { pending?: boolean };
  * when the action ends, and the message is shown. COMPLETE rows, and rows the
  * server hasn't confirmed yet, have no button. The status shown is only ever
  * the server's, or the optimistic one; the row decides nothing.
+ *
+ * Rows the server has confirmed, of any status (D-14), also carry the on-demand
+ * tag control (FR-07, TECH-SPEC §14.6). Rows never show their tags (OQ-09).
  */
 export function TaskRow({ task }: { task: DisplayTask }) {
   const [status, setOptimisticStatus] = useOptimistic(task.status);
@@ -34,31 +38,34 @@ export function TaskRow({ task }: { task: DisplayTask }) {
   return (
     <li
       aria-busy={task.pending || isCompleting || undefined}
-      className={`flex items-baseline justify-between gap-4 py-3 ${task.pending ? "opacity-50" : ""}`}
+      className={`flex flex-col gap-2 py-3 ${task.pending ? "opacity-50" : ""}`}
     >
-      <span className="flex flex-col gap-1">
-        <span>{task.title}</span>
-        {error && (
-          <span id={errorId} className="text-sm text-red-600">
-            {error}
-          </span>
-        )}
-      </span>
-      <span className="flex shrink-0 items-baseline gap-3 text-sm text-neutral-500">
-        <span>{task.priority}</span>
-        <span>{task.dueDate ? <LocalTime dateTime={task.dueDate} /> : "No due date"}</span>
-        <span>{status}</span>
-        {status === "PENDING" && !task.pending && (
-          <button
-            type="button"
-            onClick={complete}
-            aria-describedby={error ? errorId : undefined}
-            className="rounded-md border border-neutral-300 px-2 py-1 text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
-          >
-            Complete
-          </button>
-        )}
-      </span>
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="flex flex-col gap-1">
+          <span>{task.title}</span>
+          {error && (
+            <span id={errorId} className="text-sm text-red-600">
+              {error}
+            </span>
+          )}
+        </span>
+        <span className="flex shrink-0 items-baseline gap-3 text-sm text-neutral-500">
+          <span>{task.priority}</span>
+          <span>{task.dueDate ? <LocalTime dateTime={task.dueDate} /> : "No due date"}</span>
+          <span>{status}</span>
+          {status === "PENDING" && !task.pending && (
+            <button
+              type="button"
+              onClick={complete}
+              aria-describedby={error ? errorId : undefined}
+              className="rounded-md border border-neutral-300 px-2 py-1 text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
+            >
+              Complete
+            </button>
+          )}
+        </span>
+      </div>
+      {!task.pending && <TagTaskControl title={task.title} />}
     </li>
   );
 }
