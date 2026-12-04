@@ -12,7 +12,7 @@ export function describeTaskRepositoryContract(
   name: string,
   makeRepository: () => TaskRepository | Promise<TaskRepository>,
 ) {
-  describe(`TaskRepository contract: ${name}`, () => {
+  describe("FR-01 / NFR-02 / NFR-03: TaskRepository contract (" + name + ")", () => {
     let repo: TaskRepository;
     beforeEach(async () => {
       repo = await makeRepository();

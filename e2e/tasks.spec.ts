@@ -12,7 +12,7 @@ const taskRow = (page: Page, title: string) =>
   page.getByRole("list", { name: "Tasks" }).getByRole("listitem").filter({ hasText: title });
 
 test.describe("Tasks entry points", () => {
-  test("FR-01: a created task appears with its priority and survives a reload", async ({ page }) => {
+  test("FR-01: a created task appears with its priority and survives a reload", { tag: ["@FR-01", "@regression"] }, async ({ page }) => {
     const title = uniqueTitle("Write the spec");
     await page.goto("/");
 
@@ -26,7 +26,7 @@ test.describe("Tasks entry points", () => {
     await expect(taskRow(page, title)).toContainText("No due date");
   });
 
-  test("FR-01 / NFR-02: a blank title is rejected with a message and stores nothing", async ({ page }) => {
+  test("FR-01 / NFR-02: a blank title is rejected with a message and stores nothing", { tag: ["@FR-01", "@NFR-02", "@regression"] }, async ({ page }) => {
     await page.goto("/");
     const items = page.getByRole("listitem");
     const before = await items.count();
@@ -43,7 +43,7 @@ test.describe("Tasks entry points", () => {
 
   // Regression: the page and the route handler are separate bundles sharing one
   // in-memory store. Errors must still map to 4xx (not 500) and data must be shared.
-  test("the HTTP API shares data and error semantics with the UI", async ({ page, request }) => {
+  test("the HTTP API shares data and error semantics with the UI", { tag: ["@FR-01", "@D-01", "@D-08", "@regression"] }, async ({ page, request }) => {
     await page.goto("/"); // render the page first so its bundle initialises the store
     const title = uniqueTitle("Created via API");
 

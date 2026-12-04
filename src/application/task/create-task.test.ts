@@ -5,7 +5,7 @@ import { createTaskInput } from "./create-task";
 
 const parse = (input: unknown) => parseInput(createTaskInput, input);
 
-describe("createTask input (D-05, D-06)", () => {
+describe("FR-01 / D-05 / D-06: createTask input", () => {
   it("accepts a due date with Z or a numeric offset, as the same absolute instant", () => {
     const utc = parse({ title: "a", priority: "HIGH", dueDate: "2026-12-03T17:00:00Z" });
     const paris = parse({ title: "a", priority: "HIGH", dueDate: "2026-12-03T18:00:00+01:00" });
@@ -23,6 +23,17 @@ describe("createTask input (D-05, D-06)", () => {
 
   it.each(["high", "URGENT", ""])("rejects priority %j (exact uppercase only)", (priority) => {
     expect(() => parse({ title: "a", priority })).toThrow(ValidationError);
+  });
+
+  it("names the allowed priorities in the error message", () => {
+    try {
+      parse({ title: "a", priority: "URGENT" });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as ValidationError).fieldErrors.priority).toEqual([
+        "Priority must be one of HIGH, MEDIUM, LOW.",
+      ]);
+    }
   });
 
   it("treats a missing or null due date as no due date", () => {

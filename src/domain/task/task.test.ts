@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../shared/errors";
 import { createTask, toTaskKey } from "./task";
 
-describe("createTask", () => {
+describe("FR-01 / D-07: createTask", () => {
   it("trims the title, starts PENDING and defaults to no due date", () => {
     const task = createTask({ title: "  Ship it  ", priority: "HIGH" });
 
@@ -28,7 +28,7 @@ describe("createTask", () => {
   });
 });
 
-describe("toTaskKey (provisional rule, OQ-01)", () => {
+describe("D-01: toTaskKey (provisional rule, OQ-01)", () => {
   it("treats titles differing only in case or surrounding whitespace as the same task", () => {
     expect(toTaskKey("  Buy Milk ")).toBe(toTaskKey("buy milk"));
   });

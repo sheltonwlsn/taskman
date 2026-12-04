@@ -1,7 +1,10 @@
 # Architecture
 
 > Living document. Every significant design decision is recorded in the
-> [Decision log](#decision-log). If code and this document disagree, fix one of them in the same PR.
+> [Decision log](#decision-log). The body describes the architecture **as built**, plus the rules
+> every change must follow. The **target** design for unbuilt features lives in `docs/specs/TECH-SPEC.md`
+> and `docs/roadmap/DELIVERY-ROADMAP.md`; a gap between those and this file is expected, not drift.
+> During parallel delivery, only the orchestrator's doc-sync step edits this file (roadmap §4).
 
 ## Goals
 
@@ -29,7 +32,7 @@ The codebase is a pragmatic Clean Architecture. **Dependencies only point inward
 ├──────────────────────────────────────────────────────────────┤
 │ composition/    Composition root: wires adapters to ports     │
 ├──────────────────────────────────────────────────────────────┤
-│ infrastructure/ Adapters: persistence, clock, id generation   │
+│ infrastructure/ Adapters: persistence, clock                  │
 ├──────────────────────────────────────────────────────────────┤
 │ application/    Use cases, ports (interfaces), input parsing  │
 ├──────────────────────────────────────────────────────────────┤
@@ -40,11 +43,11 @@ The codebase is a pragmatic Clean Architecture. **Dependencies only point inward
 
 | Layer | May import | Must NOT import | Framework-agnostic? |
 |---|---|---|---|
-| `domain/` | nothing but itself | everything else, **including any npm package** | Yes. Pure TypeScript. |
+| `domain/` | nothing but itself | everything else, **including any npm package** (lint: only relative and `@/domain/` imports pass) | Yes. Pure TypeScript. |
 | `application/` | `domain/`, framework-agnostic libs (`zod`) | infrastructure, composition, presentation, app, Next/React | Yes |
 | `infrastructure/` | `application/`, `domain/`, Node built-ins, drivers | composition, presentation, app, Next/React | Yes |
 | `composition/` | all of the above | presentation, app | Yes (it has no Next imports) |
-| `presentation/`, `app/` | `composition/`, `application/` (types), `domain/` (types) | `infrastructure/` | No. This is where Next.js lives. |
+| `presentation/`, `app/` | `composition/`, `application/`, `domain/` (types and values, e.g. error guards, `PRIORITIES`, `parseInput`) | `infrastructure/` | No. This is where Next.js lives. |
 
 **Enforcement:** `no-restricted-imports` rules in [`eslint.config.mjs`](../eslint.config.mjs) fail `pnpm lint` on any import that crosses a boundary the wrong way. They cover `@/` aliases, relative `../../` paths and type-only imports. If a rule blocks you, the design is telling you something: add a port; don't loosen the rule.
 
@@ -65,7 +68,7 @@ src/
   infrastructure/
     persistence/task-repository.contract.ts      behaviour every adapter must pass
     persistence/in-memory/in-memory-task-repository.ts
-    system/system-clock.ts           Clock implementation (wired in when FR-04 lands)
+    system/system-clock.ts           Clock implementation (not wired yet; PR-00a wires it)
   composition/
     container.ts                     the ONLY file that picks implementations
   presentation/
@@ -155,9 +158,10 @@ Few tests, each one able to catch a real regression. No tests written just for c
 | Domain unit | `src/domain/**/*.test.ts` | Invariants and edge cases (blank title, trimming, invalid date, identity rule) | Vitest |
 | Input boundary | `src/application/**/*.test.ts` | Parsing edge cases that are classic bugs (timezone offsets, date-only values, priority casing) | Vitest |
 | Adapter contract | `src/infrastructure/persistence/*.contract.ts` | Behaviour **every** storage adapter must have: attribute round-trip, duplicate rejection by identity (FR-01), copy semantics (NFR-03), insertion order. A new adapter is ready for cut-over only when it passes unchanged. | Vitest |
+| Wired use case (planned, TD-10) | `src/composition/*.test.ts` | Use cases built through `buildContainer({ tasks, clock })` with the in-memory adapter and a fixed clock | Vitest |
 | User journey (E2E) | `e2e/*.spec.ts` | What a user does, end to end, against a production build, including API/UI parity | Playwright |
 
-Use-case unit tests get added when a use case has branching logic worth isolating; plain pass-through use cases are covered by E2E. The upcoming spec will define the **regression** (existing behaviour must not break) and **non-regression** (new behaviour works) E2E suites. Tag them so CI can run them separately (`@regression`, `@new`).
+Which criterion is tested at which level is set per requirement in [`TECH-SPEC.md` §10](specs/TECH-SPEC.md). E2E tests are tagged `@regression` (shipped behaviour) or `@new` (this PR), so CI can run them separately. Every test names its requirement IDs (see `CLAUDE.md`).
 
 E2E tests share one in-memory store per run. Each test creates its own data (unique titles) and must never assume the list is empty.
 
@@ -213,6 +217,6 @@ Implement session resolution in `presentation/shared/request-context.ts`, then i
 
 ## Open questions
 
-Product open questions live in [`BRIEF.md`](product/BRIEF.md#open-questions) (OQ-01 to OQ-04). Technical ones:
+Product open questions live in [`BRIEF.md`](product/BRIEF.md#open-questions) (OQ-01 to OQ-05). Technical ones:
 
 - Pagination strategy once lists grow. Cursor-based is recommended; the repository port would need to change.

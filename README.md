@@ -20,7 +20,7 @@ pnpm dev            # http://localhost:3000
 | `pnpm lint` | ESLint, including architecture boundary rules |
 | `pnpm typecheck` | Generate route types + `tsc --noEmit` |
 | `pnpm test` | Unit + contract tests (Vitest) |
-| `pnpm test:e2e` | User-journey tests (Playwright, builds and serves on :3100) |
+| `pnpm test:e2e` | User-journey tests (Playwright, builds and serves on :3100; override with `E2E_PORT`) |
 | `pnpm check` | lint + typecheck + unit tests: run before every PR |
 
 First E2E run on a new machine: `pnpm exec playwright install chromium`.

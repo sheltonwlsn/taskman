@@ -11,7 +11,7 @@ import nextTs from "eslint-config-next/typescript";
 const layer = (name) => [`@/${name}`, `@/${name}/**`, `**/${name}/**`];
 const FRAMEWORKS = ["next", "next/**", "react", "react/**", "react-dom", "react-dom/**", "server-only"];
 
-const boundary = (files, forbiddenLayers, extra = [], why) => ({
+const boundary = (files, forbiddenLayers, extra = [], why, extraPatterns = []) => ({
   files,
   rules: {
     "no-restricted-imports": [
@@ -20,6 +20,7 @@ const boundary = (files, forbiddenLayers, extra = [], why) => ({
         patterns: [
           { group: forbiddenLayers.flatMap(layer), message: why },
           ...(extra.length ? [{ group: extra, message: why }] : []),
+          ...extraPatterns,
         ],
       },
     ],
@@ -46,6 +47,9 @@ const eslintConfig = defineConfig([
     ["application", "infrastructure", "composition", "presentation", "app"],
     [...FRAMEWORKS, "zod"],
     "domain/ is pure TypeScript: no other layers, no frameworks, no libraries.",
+    // Any import that isn't relative or @/domain/ is a package (or another layer).
+    // `vitest` is allowed for domain unit tests.
+    [{ regex: "^(?!\\.{1,2}/|@/domain/|vitest$)", message: "domain/ may only import relative paths or @/domain/*: no npm packages." }],
   ),
   boundary(
     ["src/application/**"],
@@ -58,6 +62,12 @@ const eslintConfig = defineConfig([
     ["composition", "presentation", "app"],
     FRAMEWORKS,
     "infrastructure/ implements application ports; it must not know about Next.js or the UI.",
+  ),
+  boundary(
+    ["src/composition/**"],
+    ["presentation", "app"],
+    [],
+    "composition/ wires adapters to use cases; it must not depend on the UI or routes.",
   ),
   boundary(
     ["src/presentation/**", "src/app/**"],

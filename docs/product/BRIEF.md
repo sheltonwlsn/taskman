@@ -1,6 +1,6 @@
 # Task Manager: Product Brief
 
-Dec 3, 2026 · @Shelton Wilson · **Status: Draft v0.2** (see [Changelog](#changelog))
+Dec 3, 2026 · @Shelton Wilson · **Status: Draft v0.3** (see [Changelog](#changelog))
 
 ## Summary
 
@@ -115,10 +115,11 @@ Sections 4 and 5 do not ask for any of the following, so this brief excludes the
 | D-08 | "Handled cleanly" | The core raises typed errors (validation, not found, conflict). Entry points turn them into user messages and HTTP statuses (400, 404, 409). |
 | D-09 | Ownership | Tasks have no owner. Every operation still receives a request context, so users can be added later without changing the operations. |
 | D-10 | Overdue tie-break (same priority and due date) | **Provisional, under discussion (see OQ-03).** Title, case-insensitive A–Z. |
+| D-11 | HTTP API style | Follows REST and OpenAPI conventions. Create and update requests always carry a JSON body. (Product owner, Dec 4, 2026.) |
 
 ## Open questions
 
-For engineering discussion. The scaffold implements the provisional behaviour noted, chosen so each is a one-place change.
+**Decides:** the product owner with the peer engineers, on build day. The scaffold implements the provisional behaviour noted, chosen so each is a one-place change. The roadmap (§2) lists which delivery slice each question gates.
 
 - [ ] **OQ-01 Title normalisation.** Current: trimmed, case-insensitive uniqueness. Proposal to discuss: derive a storage key by lowercasing and kebab-casing the title, while showing the title as entered. Points to settle:
   - Kebab-casing widens what counts as a duplicate ("buy milk", "Buy  Milk" and "buy-milk" become the same task). Is that what users expect?
@@ -133,7 +134,11 @@ For engineering discussion. The scaffold implements the provisional behaviour no
 
   In-memory lookup speed is not a strong argument: string hashing is cached per string, so long keys cost almost nothing in practice.
 
+  Since the tech spec, a limit also matters for the API: very long titles can't be addressed in a URL (TECH-SPEC §8.1).
+- [ ] **OQ-05 Titles that are exactly "." or "..".** Raised by TECH-SPEC §8.1. URL normalisation removes them, so such tasks can't be completed through the HTTP API (the UI is unaffected). Allowed for now as a documented limitation. Alternative: reject these titles at creation.
+
 ## Changelog
 
+- **v0.3 (Dec 4, 2026):** Added D-11 (REST/OpenAPI convention, as stated by the product owner) and OQ-05 (raised by the tech spec). Named who decides open questions. No requirement changed.
 - **v0.2 (Dec 3, 2026):** Recorded decisions D-01 to D-10 and open questions OQ-01 to OQ-04. Added the Entry points section and TBD sections for Users, Success measures and Timeline. Ownership excluded.
 - **v0.1 (Dec 3, 2026):** Initial restatement of source sections 4 and 5.

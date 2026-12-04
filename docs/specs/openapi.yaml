@@ -1,0 +1,194 @@
+openapi: 3.1.0
+info:
+  title: Task Manager API
+  version: 0.1.0-draft
+  description: |
+    Contract for the HTTP entry point. Source of truth for behaviour is
+    docs/specs/TECH-SPEC.md §8 (TD-05, TD-06, TD-07); requirement IDs refer to
+    docs/product/BRIEF.md. DRAFT until the TECH-SPEC technical decisions are signed off.
+
+    Conventions: resource-oriented URLs; create/update requests always carry a
+    JSON body; single resources are returned bare; collections as `{ data: [...] }`;
+    errors as RFC 9457 Problem Details (`application/problem+json`).
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/tasks:
+    get:
+      operationId: listTasks
+      summary: List tasks (all, by priority, or overdue)
+      description: |
+        Exactly one of these parameter combinations is supported (TD-06). Names and
+        values match exactly and case-sensitively. Anything else returns 400:
+        unknown, repeated or empty parameters, case variants, partial combinations.
+
+        | Parameters                         | Returns                                        | Requirement |
+        |------------------------------------|------------------------------------------------|-------------|
+        | none                               | All tasks, insertion order                     | Entry point |
+        | `status=PENDING&priority={p}`      | PENDING tasks of that priority; due date asc, no due date last, then title (D-04) | FR-03 |
+        | `overdue=true`                     | PENDING tasks due strictly before now; severity, then due date, then title (D-03, D-10, NFR-04) | FR-04 |
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [PENDING] }
+        - name: priority
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Priority" }
+        - name: overdue
+          in: query
+          required: false
+          schema: { type: string, enum: ["true"] }
+      responses:
+        "200":
+          description: Matching tasks (copies; NFR-03).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskCollection" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      operationId: createTask
+      summary: Create a task (FR-01)
+      description: The body is parsed as JSON whatever the Content-Type (TD-12). Unknown fields return 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTaskRequest" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/tasks/{title}:
+    parameters:
+      - name: title
+        in: path
+        required: true
+        description: |
+          The task title, percent-encoded (encodeURIComponent). Matched by task
+          identity (D-01: case-insensitive after trimming). A malformed
+          percent-escape returns 400.
+
+          Known limits (TECH-SPEC §8.1): titles that are exactly "." or ".." are
+          resolved away by URL normalisation and cannot be addressed; very long
+          titles may exceed server header limits (431). An unencoded "/" matches
+          no route and returns the framework's HTML 404, not a Problem body.
+        schema: { type: string, minLength: 1 }
+    patch:
+      operationId: completeTask
+      summary: Complete a task (FR-02)
+      description: |
+        JSON Merge Patch. The only supported change is `{"status": "COMPLETE"}`;
+        any other field or value returns 400 (editing and reopening are out of scope).
+        The body is parsed as JSON whatever the Content-Type (TD-12).
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: "#/components/schemas/CompleteTaskRequest" }
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteTaskRequest" }
+      responses:
+        "200":
+          description: The completed task.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+components:
+  schemas:
+    Priority:
+      type: string
+      enum: [HIGH, MEDIUM, LOW]
+      description: Severity order HIGH > MEDIUM > LOW (not alphabetical). Exact uppercase only (D-05).
+    Status:
+      type: string
+      enum: [PENDING, COMPLETE]
+    Task:
+      type: object
+      additionalProperties: false
+      required: [title, priority, dueDate, status]
+      properties:
+        title: { type: string, minLength: 1 }
+        priority: { $ref: "#/components/schemas/Priority" }
+        dueDate:
+          type: [string, "null"]
+          format: date-time
+          description: UTC ISO 8601, or null when the task has no due date.
+        status: { $ref: "#/components/schemas/Status" }
+    TaskCollection:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Task" }
+    CreateTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [title, priority]
+      properties:
+        title:
+          type: string
+          description: Trimmed; must not be blank. Unique by identity (D-01).
+        priority: { $ref: "#/components/schemas/Priority" }
+        dueDate:
+          type: [string, "null"]
+          format: date-time
+          description: ISO 8601 with an explicit offset, e.g. 2026-12-03T17:00:00Z or +01:00. Date-only is rejected (D-06).
+    CompleteTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: COMPLETE }
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with extension members `code` and `errors`.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, example: about:blank }
+        title: { type: string, example: Bad Request }
+        status: { type: integer, example: 400 }
+        detail: { type: string }
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, NOT_FOUND, CONFLICT, INTERNAL_ERROR]
+        errors:
+          type: object
+          description: Field name -> messages (validation errors only).
+          additionalProperties:
+            type: array
+            items: { type: string }
+  responses:
+    BadRequest:
+      description: Invalid input, malformed JSON, unknown fields, malformed path encoding, or unsupported query combination.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: No task with that title.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: Duplicate title (FR-01) or task already COMPLETE (FR-02, D-02).
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    InternalError:
+      description: Unexpected server error. Details are logged server-side only; the body is generic.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }

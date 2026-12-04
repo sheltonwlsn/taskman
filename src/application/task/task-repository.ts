@@ -13,7 +13,7 @@ import type { Task } from "@/domain/task/task";
  * - Methods are async even when the store is not, so swapping to real I/O
  *   never changes a call site.
  *
- * Grow this port only when a use case needs it (e.g. FR-02 will add lookup + update).
+ * Grow this port only when a use case needs it (e.g. FR-02 adds one atomic `update(title, change)`, TECH-SPEC TD-03).
  */
 export interface TaskRepository {
   insert(task: Task): Promise<void>;
